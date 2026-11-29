@@ -5,13 +5,13 @@ import { moreSections } from './SettingsMore.jsx';
 import { uploadFile, openExternal } from './api.js';
 
 const field = { width: '100%', boxSizing: 'border-box', height: 38, borderRadius: 8, border: 0, background: 'var(--s3)', color: 'var(--text)', padding: '0 11px', font: 'inherit', fontSize: 14 };
-const mono = { fontFamily: 'ui-monospace,SFMono-Regular,monospace' };
+const mono = { fontFamily: 'var(--mono)' };
 const btn = (bg = 'var(--s3)', fg = 'var(--text)') => ({ height: 34, padding: '0 14px', borderRadius: 8, border: 0, background: bg, color: fg, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' });
 const fmtSize = b => b == null ? '' : b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
 const fmtDate = d => new Date(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function Toggle({ on, onChange, disabled }) {
-  return <span onClick={() => !disabled && onChange(!on)} style={{ position: 'relative', width: 34, height: 20, flex: 'none', borderRadius: 10, background: on ? '#2f80ed' : 'var(--s7)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? .5 : 1, transition: 'background 150ms' }}>
+  return <span onClick={() => !disabled && onChange(!on)} style={{ position: 'relative', width: 34, height: 20, flex: 'none', borderRadius: 10, background: on ? 'var(--accent)' : 'var(--s7)', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? .5 : 1, transition: 'background 150ms' }}>
     <span style={{ position: 'absolute', top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 150ms' }} /></span>;
 }
 function Row({ label, desc, children, badge }) {
@@ -116,7 +116,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
   const sections = [
     { id: 'konto', group: 'Konto', label: 'Min konto', icon: '👤', words: 'logg inn ut server adresse synk', render: () => <>
       <Group title="Server">
-        <Row label="Serveradresse" desc="Marg-serveren din, f.eks. http://192.168.1.50 eller https://notes.kristo.no">
+        <Row label="Serveradresse" desc="Skjold Notat-serveren din, f.eks. http://192.168.1.50 eller https://notes.kristo.no">
           <input value={data.server} onChange={e => setData(d => ({ ...d, server: e.target.value }))} style={{ ...field, ...mono, maxWidth: 280 }} /></Row>
       </Group>
       {loggedIn ? <Group title="Konto">
@@ -133,8 +133,8 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
           <div style={{ fontSize: 12.5, color: 'var(--faint)' }}>Første konto på en ny server blir administrator.</div>
         </div></Group>}
     </> },
-    { id: 'utseende', group: 'Innstillinger', label: 'Utseende', icon: '🎨', words: 'appikon ikon krystall ark marg tema lys mørk kontrast skrift bredde', render: () => <Group title="Utseende">
-      <Row label="Appikon" desc="Vises på hjemskjermen (iPhone, iPad, Android), i Dock på Mac og som favicon. Krystall er standard.">
+    { id: 'utseende', group: 'Innstillinger', label: 'Utseende', icon: '🎨', words: 'appikon ikon skjold mørk lys gull tema lys mørk kontrast skrift bredde', render: () => <Group title="Utseende">
+      <Row label="Appikon" desc="Vises på hjemskjermen (iPhone, iPad, Android), i Dock på Mac og som favicon. Mørk er standard.">
         <div style={{ display: 'flex', gap: 12 }}>{Object.entries(APP_ICONS).map(([k, name]) => <div key={k} onClick={() => { setAppIcon(k); toast('Appikon endret til ' + name); }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
           <span style={{ borderRadius: 14, padding: 3, boxShadow: `0 0 0 2px ${appIcon === k ? 'var(--text)' : 'transparent'}` }}><AppIcon variant={k} size={48} /></span>
           <span style={{ fontSize: 12, color: appIcon === k ? 'var(--text)' : 'var(--muted)' }}>{name}</span></div>)}</div>
@@ -145,8 +145,8 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
       <Row label="Full bredde som standard" desc="Sider bruker hele vindusbredden"><Toggle on={prefs.fullWidth} onChange={x => setPref('fullWidth', x)} /></Row>
       <Row label="Trykk Enter for ny blokk" desc="Av: Enter gir linjeskift, Shift+Enter ny blokk"><Toggle on={prefs.enterNewBlock} onChange={x => setPref('enterNewBlock', x)} /></Row>
     </Group> },
-    { id: 'ai', group: 'Funksjoner', label: 'Marg AI', icon: '✦', words: 'ollama gemini claude modell api nøkkel budsjett privat reserve', render: () => guard(<>
-      <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 18, lineHeight: 1.5 }}>Velg hvilke AI-leverandører Marg kan bruke. Ollama kjører lokalt; Gemini og Claude kalles fra serveren med dine API-nøkler, som lagres kryptert og aldri sendes til appen.</div>
+    { id: 'ai', group: 'Funksjoner', label: 'Skjold Notat AI', icon: '✦', words: 'ollama gemini claude modell api nøkkel budsjett privat reserve', render: () => guard(<>
+      <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 18, lineHeight: 1.5 }}>Velg hvilke AI-leverandører Skjold Notat kan bruke. Ollama kjører lokalt; Gemini og Claude kalles fra serveren med dine API-nøkler, som lagres kryptert og aldri sendes til appen.</div>
       <Group title="Leverandører">
         <Row label="Ollama" desc="Lokalt på nettverket ditt · ingenting sendes ut" badge="Lokal"><Toggle on={v('ollama_enabled') === 'true'} onChange={x => set('ollama_enabled', String(x))} /></Row>
         <Row label="Google Gemini" desc="Gratis API-nøkkel fra aistudio.google.com · begrensning per minutt og døgn" badge="Gratis"><Toggle on={v('gemini_enabled') === 'true'} onChange={x => set('gemini_enabled', String(x))} /></Row>
@@ -207,7 +207,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
           {bk.job?.running && bk.job.kind === 'restore' ? <span style={{ ...mono, fontSize: 13 }}>{bk.job.pct} %</span>
             : confirmRestore === b.name ? <button style={btn('var(--red-bg)', 'var(--red-fg)')} onClick={() => { setConfirmRestore(null); api('/api/backup/restore', { method: 'POST', body: JSON.stringify({ name: b.name }) }).then(() => setBk(x => ({ ...x, job: { running: true, kind: 'restore', pct: 0 } }))).catch(e => toast(e.message)); }}>Bekreft – overskriver alt</button>
             : <button style={btn()} onClick={() => setConfirmRestore(b.name)}>Gjenopprett</button>}</Row>)}
-        <Row label="Gjenopprett fra fil" desc="Velg en .marg-backup fra datamaskinen (krypterte kopier bruker lagret nøkkel)">
+        <Row label="Gjenopprett fra fil" desc="Velg en sikkerhetskopifil (.marg-backup) fra datamaskinen. Krypterte kopier bruker lagret nøkkel.">
           <button style={btn()} onClick={async () => { const f = await new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.marg-backup'; i.onchange = () => ok(i.files[0]); i.click(); }); if (!f || !confirm('Gjenopprette fra ' + f.name + '? Dette overskriver alt på serveren.')) return;
             fetch(base + '/api/backup/upload', { method: 'POST', headers: sync.authHeader, body: f }).then(r => r.json()).then(r => { if (r.error) throw new Error(r.error); setBk(x => ({ ...x, job: { running: true, kind: 'restore', pct: 0 } })); }).catch(e => toast(e.message)); }}>Bla gjennom</button></Row>
         <Row label="Gjenopprett én side" desc="Hent én side fra en kopi uten å overskrive resten">

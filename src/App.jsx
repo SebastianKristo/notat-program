@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { C, ST, ORDER, EVENTS, INBOX, BLOCK_TYPES, seedPages, seedRows, seedRecent, seedPrivate, seedAutomations, toIso } from './data.js';
-import { Icon, Logo, LineIcon } from './icons.jsx';
+import { Icon, Logo, LineIcon, Wordmark } from './icons.jsx';
 import { usePrefs } from './prefs.js';
 import { configureApi, api, fileUrl, uploadFile, pickFile } from './api.js';
 import { printPages } from './io.js';
@@ -165,7 +165,7 @@ export default function App() {
   // Innboks: hendelser fra automatiseringer, møtenotater, import m.m.
   const addInbox = item => {
     setData(d => ({ ...d, inbox: [{ key: uid(), a: '⚡', c: 'var(--s6)', when: new Date().toISOString(), read: false, ...item }, ...(d.inbox || [])].slice(0, 200) }));
-    if (prefs.notifyDesktop && 'Notification' in window && Notification.permission === 'granted') new Notification('Marg', { body: `${item.who} ${item.t}` });
+    if (prefs.notifyDesktop && 'Notification' in window && Notification.permission === 'granted') new Notification('Skjold Notat', { body: `${item.who} ${item.t}` });
   };
   const sharedTimers = useRef({});
   const updPage = (id, f) => {
@@ -242,7 +242,7 @@ export default function App() {
     : /uke/i.test(qq) ? 'Denne uken:\n• Tir 09:00 Lab ELEK1100\n• Tir 14:00 Gruppemøte Øving 7\n• Ons 12:15 Forelesning MATA1100\n• Ons 23:59 Frist Øving 7\n\nKilder: Kalender · Øving 7 · Møtenotater 27. okt.'
     : /oppsummer/i.test(qq) ? `«${ctx || 'Øving 7'}» kort fortalt: ${(page.blocks || []).filter(b => b.type === 'p' || b.type === 'callout').map(b => b.text).slice(0, 2).join(' ') || 'Ingen tekst å oppsummere ennå.'}`
     : /minterm/i.test(qq) ? 'Fant 2 notater: «Booleske funksjoner, minterm og maksterm» og «Booleske forenklinger og Karnaugh-diagram».'
-    : `Fikk ikke kontakt med ${data.server}. Logg inn og sjekk Marg AI under Innstillinger.`;
+    : `Fikk ikke kontakt med ${data.server}. Logg inn og sjekk AI under Innstillinger.`;
   const ask = async qq => {
     setAi(true); setInput(''); setQ('');
     setMsgs(m => [...m, { r: 'u', t: qq }, { r: 'a', t: '…' }]);
@@ -301,13 +301,13 @@ export default function App() {
         onDrop={e => { e.preventDefault(); e.stopPropagation(); const src = e.dataTransfer.getData('text/plain'); setDrag({ id: null, over: null }); if (src && src !== id) setParent(src, id); }}
         onClick={e => renaming !== id && open(id, e.metaKey || e.ctrlKey ? 'tab' : undefined)} onAuxClick={e => e.button === 1 && open(id, 'tab')}
         onContextMenu={e => { e.preventDefault(); setCtxMenu({ id, x: e.clientX, y: e.clientY }); }}
-        style={{ display: 'flex', alignItems: 'center', gap: 4, height: 30, paddingLeft: 6 + depth * 14, paddingRight: 6, margin: '0 6px', borderRadius: 6, cursor: 'pointer', background: over ? 'var(--blue-bg)' : act ? 'var(--s3)' : 'transparent', boxShadow: over ? 'inset 0 0 0 1px #2f80ed' : 'none' }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 4, height: 30, paddingLeft: 6 + depth * 14, paddingRight: 6, margin: '0 6px', borderRadius: 6, cursor: 'pointer', background: over ? 'var(--accent-bg)' : act ? 'var(--s3)' : 'transparent', boxShadow: over ? 'inset 0 0 0 1px var(--accent)' : 'none' }}>
         <span onClick={e => { e.stopPropagation(); setExp(x => ({ ...x, [id]: !open_ })); }} style={{ width: 16, flex: 'none', color: 'var(--faint)', fontSize: 10, textAlign: 'center', visibility: kids.length ? 'visible' : 'hidden', transform: open_ ? 'rotate(90deg)' : 'none' }}>▶</span>
         <span onClick={e => { e.stopPropagation(); setPicker({ id, x: e.clientX, y: e.clientY + 12 }); }} title="Endre ikon" style={{ width: 22, flex: 'none', display: 'grid', placeItems: 'center', color: 'var(--muted2)' }}><PageIcon icon={p.icon} size={15} /></span>
         {renaming === id
           ? <input autoFocus defaultValue={p.title} onClick={e => e.stopPropagation()} onBlur={e => { updPage(id, x => ({ ...x, title: e.target.value })); setRenaming(null); }}
               onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setRenaming(null); }}
-              style={{ flex: 1, minWidth: 0, height: 22, border: 0, borderRadius: 4, background: 'var(--s4)', color: 'var(--text)', font: 'inherit', fontSize: 14, padding: '0 6px', outline: '1px solid #2f80ed' }} />
+              style={{ flex: 1, minWidth: 0, height: 22, border: 0, borderRadius: 4, background: 'var(--s4)', color: 'var(--text)', font: 'inherit', fontSize: 14, padding: '0 6px', outline: '1px solid var(--accent)' }} />
           : <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: act ? 'var(--text)' : 'var(--text2)' }}>{p.title || 'Uten tittel'}{p.private && <span title="Privat – bare lokal AI" style={{ marginLeft: 5, fontSize: 11 }}>🔒</span>}</span>}
         <span className="hover-show" onClick={e => { e.stopPropagation(); setCtxMenu({ id, x: e.clientX, y: e.clientY }); }} style={{ color: 'var(--muted)', letterSpacing: 1, padding: '0 3px' }}>···</span>
         <span className="hover-show" onClick={e => { e.stopPropagation(); newPage(id); }} title="Legg til underside" style={{ color: 'var(--muted)', fontSize: 15, padding: '0 3px' }}>+</span>
@@ -383,7 +383,7 @@ export default function App() {
       case 'li': return wrap(<div style={{ display: 'flex', gap: 10, fontSize: 17, lineHeight: 1.55, color: 'var(--text2)', padding: '2px 0' }}><span>•</span>{ed({}, 'Liste')}</div>);
       case 'todo': { const done = !!b.done;
         return wrap(<div style={{ display: 'flex', gap: 11, alignItems: 'flex-start', fontSize: 17, lineHeight: 1.55, padding: '3px 0' }}>
-          <span onClick={() => locked ? showToast('Siden er låst') : updBlock(i, { done: !done })} style={{ width: 19, height: 19, flex: 'none', marginTop: 4, borderRadius: 4, border: `1.5px solid ${done ? '#2f80ed' : 'var(--faint)'}`, background: done ? '#2f80ed' : 'transparent', display: 'grid', placeItems: 'center', fontSize: 13, color: '#fff', cursor: 'pointer' }}>{done ? '✓' : ''}</span>
+          <span onClick={() => locked ? showToast('Siden er låst') : updBlock(i, { done: !done })} style={{ width: 19, height: 19, flex: 'none', marginTop: 4, borderRadius: 4, border: `1.5px solid ${done ? 'var(--accent)' : 'var(--faint)'}`, background: done ? 'var(--accent)' : 'transparent', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--on-accent)', cursor: 'pointer' }}>{done ? '✓' : ''}</span>
           {ed({ color: done ? 'var(--faint)' : 'var(--text2)', textDecoration: done ? 'line-through' : 'none' }, 'Gjøremål')}</div>); }
       case 'callout': return wrap(<div style={{ display: 'flex', gap: 12, background: 'var(--s2)', borderRadius: 8, padding: '14px 16px', margin: '8px 0', fontSize: 16.5, lineHeight: 1.5 }}><span>{b.icon || '💡'}</span>{ed({}, 'Callout')}</div>);
       case 'math': return wrap(<div style={{ background: 'var(--s1)', boxShadow: 'inset 0 0 0 1px var(--line2)', borderRadius: 8, padding: '16px', margin: '10px 0', textAlign: 'center' }}>{ed({ fontFamily: 'Georgia,"Times New Roman",serif', fontStyle: 'italic', fontSize: 21 }, 'Formel')}</div>);
@@ -536,7 +536,7 @@ export default function App() {
     {(data.inbox || []).map(n => <div key={n.key} className="press" onClick={() => { setData(d => ({ ...d, inbox: d.inbox.map(x => x.key === n.key ? { ...x, read: true } : x) })); n.id && open(n.id); }} style={{ display: 'flex', gap: 12, padding: '12px 22px', cursor: 'pointer', alignItems: 'flex-start' }}>
       <span style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%', background: n.c, display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 15, color: '#fff' }}>{n.a}</span>
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15.5, lineHeight: 1.4 }}><b>{n.who}</b> {n.t}</div><div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 3 }}>{n.page} · {when(n.when)}</div></div>
-      {!n.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#2f80ed', marginTop: 8 }} />}</div>)}
+      {!n.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', marginTop: 8 }} />}</div>)}
   </div>;
   const Trash = () => { const list = Object.entries(pages).filter(([, p]) => p.trashed && !(p.parent && pages[p.parent]?.trashed));
     return <div style={{ padding: '18px 22px' }}>
@@ -641,7 +641,7 @@ export default function App() {
       ...(r.todos.length ? [{ type: 'h', text: 'Gjøremål' }, ...r.todos.map(t => ({ type: 'todo', text: t, done: false }))] : []),
       { type: 'toggle', text: 'Transkripsjon', body: r.transcript }].map(b => ({ id: uid(), ...b }));
     setData(d => ({ ...d, pages: { ...d.pages, [id]: { icon: 'i:snakk:blå', title: `Møtenotater ${date}`, props: [{ k: 'Type', v: 'AI-møtenotat', c: 'yellow' }], blocks, t: Date.now(), todosToTasks: r.todos } }, priv: [id, ...d.priv] }));
-    addInbox({ a: 'M', who: 'Marg AI', t: 'lagde sammendrag av møtet ditt', page: `Møtenotater ${date}`, id });
+    addInbox({ a: 'M', who: 'Skjold Notat AI', t: 'lagde sammendrag av møtet ditt', page: `Møtenotater ${date}`, id });
     setModal(null); open(id); showToast('Møtenotat opprettet');
   };
   const Modals = <>
@@ -689,7 +689,7 @@ export default function App() {
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
       <aside style={{ width: 250, flex: 'none', background: 'var(--s1)', boxShadow: 'inset -1px 0 0 var(--line)', display: 'flex', flexDirection: 'column' }}>
-        <div onClick={() => setSettings(true)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 10px', cursor: 'pointer' }}><AppIcon variant={appIcon} size={28} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 15 }}>{data.workspaceName || 'Marg'}</div><div style={{ fontSize: 11.5, color: sync.status === 'synket' ? 'var(--green-fg)' : 'var(--muted)', fontFamily: 'ui-monospace,monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>● {data.server.replace(/^https?:\/\//, '')} · {sync.auth.token ? sync.status : 'lokal'}</div></div></div>
+        <div onClick={() => setSettings(true)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 10px', cursor: 'pointer' }}><AppIcon variant={appIcon} size={28} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 15, marginBottom: 3 }}>{!data.workspaceName || data.workspaceName === 'Marg' ? <Wordmark size={14} /> : data.workspaceName}</div><div style={{ fontSize: 11.5, color: sync.status === 'synket' ? 'var(--green-fg)' : 'var(--muted)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>● {data.server.replace(/^https?:\/\//, '')} · {sync.auth.token ? sync.status : 'lokal'}</div></div></div>
         <div style={{ flex: 1, overflow: 'auto' }}>
           {nav('search', 'Søk', <Icon.search size={16} />, null, <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--faint)' }}>{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</span>)}
           {nav('ai', 'Assistent', <Icon.chat size={16} />, () => setAi(true))}

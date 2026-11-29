@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="44" viewBox="0 0 300 44">
+  <!-- Skjold Notat: merket og ordmerket. Ordmerket bruker Sora (600 og 300). -->
+  <g transform="translate(2 8)"><rect x="0.0" y="6.65" width="4.5" height="14.7" rx="2.3" fill="#0b0b0c"/><rect x="7.8" y="3.0" width="4.5" height="22" rx="2.3" fill="#0b0b0c"/><rect x="15.6" y="0.0" width="4.5" height="28" rx="2.3" fill="#d9a441"/><rect x="23.4" y="3.0" width="4.5" height="22" rx="2.3" fill="#0b0b0c"/><rect x="31.2" y="6.65" width="4.5" height="14.7" rx="2.3" fill="#0b0b0c"/></g>
+  <text x="52" y="31" font-family="Sora, system-ui, sans-serif" font-size="22" fill="#0b0b0c"><tspan font-weight="600" letter-spacing="3.5">SKJOLD</tspan><tspan dx="8" font-weight="300" fill="#a87a1e">Notat</tspan></text>
+</svg>

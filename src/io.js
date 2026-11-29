@@ -58,7 +58,7 @@ h1{font-size:32px;margin:6px 0 18px}.callout{background:#f1f1ef;border-radius:8p
 blockquote{border-left:3px solid #2b2a27;margin:8px 0;padding-left:14px}img{max-width:100%}.icon{font-size:44px}section{break-after:page}`;
 export function printPages(pages, fileUrl) {
   const w = window.open('', '_blank'); if (!w) return false;
-  w.document.write(`<!doctype html><html lang="no"><head><meta charset="utf-8"><title>${esc(pages.length === 1 ? pages[0].title : 'Marg')}</title><style>${PRINT_CSS}</style></head><body>${pages.map(p =>
+  w.document.write(`<!doctype html><html lang="no"><head><meta charset="utf-8"><title>${esc(pages.length === 1 ? pages[0].title : 'Skjold Notat')}</title><style>${PRINT_CSS}</style></head><body>${pages.map(p =>
     `<section><main>${p.icon && !/^(doc|db|i:|u:)/.test(p.icon) ? `<div class="icon">${esc(p.icon)}</div>` : ''}<h1>${esc(p.title || 'Uten tittel')}</h1>${blocksToHtml(p, fileUrl)}</main></section>`).join('')}</body></html>`);
   w.document.close(); setTimeout(() => w.print(), 300); return true;
 }

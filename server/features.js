@@ -58,16 +58,16 @@ function pageHtml(page, { title, indexable }) {
   const icon = page.icon && !['doc', 'db'].includes(page.icon) && !String(page.icon).startsWith('{') ? esc(page.icon) : '';
   return `<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${indexable ? '' : '<meta name="robots" content="noindex">'}
-<style>:root{color-scheme:light dark}body{margin:0;font:17px/1.6 -apple-system,'IBM Plex Sans',system-ui,sans-serif;background:#fff;color:#2b2a27}
-@media(prefers-color-scheme:dark){body{background:#191919;color:#ebebe9}.callout,.math{background:#252525!important}}
+<style>:root{color-scheme:light dark}body{margin:0;font:17px/1.65 Sora,-apple-system,system-ui,sans-serif;background:#fff;color:#1c1c1d}a{color:#80590f}code{font-family:'IBM Plex Mono',ui-monospace,monospace}
+@media(prefers-color-scheme:dark){body{background:#0b0b0c;color:#f2f2ee}a{color:#f0c46a}.callout,.math{background:#141415!important}}
 main{max-width:720px;margin:0 auto;padding:56px 24px}.cover{height:200px;background-size:cover;background-position:center}.icon{font-size:56px}h1{font-size:36px;margin:8px 0 24px}
 .callout{background:#f1f1ef;border-radius:8px;padding:14px 16px;margin:10px 0}.math{background:#f7f7f5;border-radius:8px;padding:16px;text-align:center;font:italic 21px Georgia,serif}
-blockquote{border-left:3px solid currentColor;margin:10px 0;padding-left:14px}img{max-width:100%;border-radius:8px}footer{margin-top:48px;font-size:13px;opacity:.6}</style></head>
+blockquote{border-left:3px solid currentColor;margin:10px 0;padding-left:14px}img{max-width:100%;border-radius:8px}footer{margin-top:48px;font-size:13px;opacity:.6}footer b{font-weight:600;letter-spacing:.2em}footer span{color:#d9a441}</style></head>
 <body>${page.cover ? `<div class="cover" style="background:${esc(page.cover)};background-size:cover;background-position:center"></div>` : ''}<main>${icon ? `<div class="icon">${icon}</div>` : ''}<h1>${esc(page.title || 'Uten tittel')}</h1>
-${blocks}<footer>Publisert med Marg</footer></main></body></html>`;
+${blocks}<footer>Publisert med <b>SKJOLD</b> <span>Notat</span></footer></main></body></html>`;
 }
 const pwForm = (slug, err) => `<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Passord</title>
-<style>body{font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#191919;color:#ebebe9}form{display:flex;gap:8px;flex-direction:column;width:280px}input,button{height:40px;border-radius:8px;border:0;padding:0 12px;font:inherit}button{background:#ebebe9;color:#191919;font-weight:600}</style></head>
+<style>body{font:16px Sora,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0b0b0c;color:#f2f2ee}form{display:flex;gap:8px;flex-direction:column;width:280px}input,button{height:40px;border-radius:8px;border:0;padding:0 12px;font:inherit}button{background:#f0c46a;color:#0b0b0c;font-weight:600}</style></head>
 <body><form method="post" action="/p/${esc(slug)}"><b>Siden er passordbeskyttet</b>${err ? '<span style="color:#ec8c8c">Feil passord</span>' : ''}<input type="password" name="pw" placeholder="Passord" autofocus><button>Åpne</button></form></body></html>`;
 
 export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verify, settings, saveSetting, cors }) {
@@ -101,7 +101,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
   // ---------- MCP (JSON-RPC over HTTP) ----------
   const textOf = p => [p.title, ...(p.blocks || []).map(b => [b.text, b.body].filter(Boolean).join('\n'))].filter(Boolean).join('\n');
   const MCP_TOOLS = [
-    { name: 'search_pages', description: 'Søk i sidene i Marg etter tittel eller innhold.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+    { name: 'search_pages', description: 'Søk i sidene i Skjold Notat etter tittel eller innhold.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
     { name: 'read_page', description: 'Les hele innholdet i en side.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
     { name: 'create_page', description: 'Lag en ny side med tittel og tekst (avsnitt skilles med tom linje).', inputSchema: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' } }, required: ['title'] } },
     { name: 'append_to_page', description: 'Legg til tekst nederst i en side.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, text: { type: 'string' } }, required: ['id', 'text'] } }
@@ -182,7 +182,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
       const secret = b32encode(crypto.randomBytes(20));
       await db.query('UPDATE users SET totp_secret=$1, totp_enabled=false WHERE id=$2', [secret, uid]);
       const email = (await db.query('SELECT email FROM users WHERE id=$1', [uid])).rows[0].email;
-      send(res, 200, { secret, uri: `otpauth://totp/Marg:${encodeURIComponent(email)}?secret=${secret}&issuer=Marg` });
+      send(res, 200, { secret, uri: `otpauth://totp/Skjold%20Notat:${encodeURIComponent(email)}?secret=${secret}&issuer=Skjold%20Notat` });
     },
     'POST /api/security/totp/enable': async (req, res, uid) => {
       const { code } = await readJson(req);
@@ -286,7 +286,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     // ----- MCP -----
     'POST /api/mcp': async (req, res, uid) => {
       const m = await readJson(req), reply = result => send(res, 200, { jsonrpc: '2.0', id: m.id, result }), fail = (code, message) => send(res, 200, { jsonrpc: '2.0', id: m.id, error: { code, message } });
-      if (m.method === 'initialize') return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'marg', version: '1.0.0' } });
+      if (m.method === 'initialize') return reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'skjold-notat', title: 'Skjold Notat', version: '1.0.0' } });
       if (m.method?.startsWith('notifications/')) { res.writeHead(202, cors); return res.end(); }
       if (m.method === 'tools/list') return reply({ tools: MCP_TOOLS });
       if (m.method === 'tools/call') {
@@ -332,7 +332,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
       const page = (await workspace(p.user_id)).pages?.[p.page_id];
       if (!page) return html(404, '<!doctype html><meta charset="utf-8"><p style="font:16px system-ui;padding:40px">Siden er slettet.</p>');
       db.query('INSERT INTO page_views(slug, day, count) VALUES ($1, current_date, 1) ON CONFLICT (slug, day) DO UPDATE SET count=page_views.count+1', [slug]).catch(() => {});
-      html(200, pageHtml(page, { title: page.title || 'Marg', indexable: p.indexable }));
+      html(200, pageHtml(page, { title: page.title || 'Skjold Notat', indexable: p.indexable }));
     }],
     ['GET', /^\/api\/publish\/([\w%æøå-]+)\/views$/, false, async (req, res, uid, [slug]) => {
       const r = await db.query(`SELECT d::date AS day, coalesce(v.count,0) AS count FROM generate_series(current_date-27, current_date, '1 day') d

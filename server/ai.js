@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 // USD per million tokens (inn, ut) for budsjettestimat. Ukjente modeller regnes som Opus.
 const CLAUDE_PRICE = { opus: [4, 20], sonnet: [2, 10], haiku: [0.1, 0.5], fable: [10, 50] };
 const USD_NOK = 10.5;
-const SYSTEM = 'Du er Marg, en hjelpsom assistent i en notatapp. Svar kort og på norsk.';
+const SYSTEM = 'Du er Skjold Notat AI, en hjelpsom assistent i notatappen Skjold Notat. Svar kort og på norsk.';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
 
 const on = v => v === 'true';

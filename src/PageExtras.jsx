@@ -18,7 +18,7 @@ export function Modal({ title, onClose, width = 520, children, footer }) {
       {footer && <div style={{ padding: '12px 18px', boxShadow: 'inset 0 1px 0 var(--line)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>{footer}</div>}
     </div></div>;
 }
-const Toggle = ({ on, onChange }) => <span onClick={() => onChange(!on)} style={{ position: 'relative', width: 34, height: 20, flex: 'none', borderRadius: 10, background: on ? 'var(--accent, #2f80ed)' : 'var(--s7)', cursor: 'pointer', transition: 'background 150ms' }}>
+const Toggle = ({ on, onChange }) => <span onClick={() => onChange(!on)} style={{ position: 'relative', width: 34, height: 20, flex: 'none', borderRadius: 10, background: on ? 'var(--accent)' : 'var(--s7)', cursor: 'pointer', transition: 'background 150ms' }}>
   <span style={{ position: 'absolute', top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 150ms' }} /></span>;
 const Line = ({ label, desc, children }) => <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--line)' }}>
   <div style={{ flex: 1 }}><div style={{ fontSize: 14.5, fontWeight: 500 }}>{label}</div>{desc && <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{desc}</div>}</div>{children}</div>;
@@ -102,7 +102,7 @@ export function AnalyticsModal({ page, pageId, onClose }) {
     {page.t && <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 14 }}>Sist redigert {fmt(page.t)}</div>}
     <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Visninger av publisert side, siste 28 dager</div>
     {!loggedIn() ? needLogin : pub === false ? <div style={{ color: 'var(--muted)', fontSize: 14 }}>Siden er ikke publisert.</div> : !views ? <div style={{ color: 'var(--muted)' }}>Henter …</div> : <>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120 }}>{views.map(v => <div key={v.day} title={`${new Date(v.day).toLocaleDateString('nb-NO')}: ${v.count}`} style={{ flex: 1, height: `${(v.count / max) * 100}%`, minHeight: 2, background: v.count ? '#2f80ed' : 'var(--s4)', borderRadius: '3px 3px 0 0' }} />)}</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120 }}>{views.map(v => <div key={v.day} title={`${new Date(v.day).toLocaleDateString('nb-NO')}: ${v.count}`} style={{ flex: 1, height: `${(v.count / max) * 100}%`, minHeight: 2, background: v.count ? 'var(--accent)' : 'var(--s4)', borderRadius: '3px 3px 0 0' }} />)}</div>
       <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 8 }}>{total} visninger totalt</div></>}
   </Modal>;
 }

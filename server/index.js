@@ -19,7 +19,7 @@ const settings = {
   fallback: 'ollama', private_local: 'true',
   smb_host: '', smb_path: 'marg', smb_user: '', smb_pass: '', smb_domain: 'WORKGROUP', smb_version: 'SMB3',
   bk_schedule: 'nightly', bk_keep: '30', bk_encrypt: 'true', bk_key: '',
-  whisper_url: process.env.WHISPER_URL || '', whisper_lang: 'no', ical_urls: '', workspace_name: 'Marg', allow_guests: 'false',
+  whisper_url: process.env.WHISPER_URL || '', whisper_lang: 'no', ical_urls: '', workspace_name: 'Skjold Notat', allow_guests: 'false',
   oidc_name: 'Authentik', oidc_issuer: '', oidc_client_id: '', oidc_client_secret: '', oidc_auto_create: 'false', public_url: ''
 };
 const SECRET = new Set(['gemini_key', 'claude_key', 'smb_pass', 'bk_key', 'oidc_client_secret']);
@@ -242,4 +242,4 @@ http.createServer(async (req, res) => {
     console.error(e);
     if (!res.headersSent) send(res, 500, { error: 'Serverfeil' }); else res.end();
   }
-}).listen(PORT, async () => { await migrate(); await loadSettings(); setInterval(() => loadSettings().catch(() => {}), 60000); console.log(`Marg API på :${PORT}`); });
+}).listen(PORT, async () => { await migrate(); await loadSettings(); setInterval(() => loadSettings().catch(() => {}), 60000); console.log(`Skjold Notat API på :${PORT}`); });

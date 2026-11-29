@@ -1,4 +1,4 @@
-// Marg updater: holder git-repoet og Docker-tjenestene oppdatert på forespørsel fra API-et.
+// Skjold Notat updater: holder git-repoet og Docker-tjenestene oppdatert på forespørsel fra API-et.
 // Kjører med Docker-socketen og repoet montert på samme sti som på verten (MARG_DIR).
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
@@ -44,4 +44,4 @@ http.createServer((req, res) => {
     return send(res, 202, { started: true });
   }
   send(res, 404, {});
-}).listen(8080, () => console.log('Marg updater på :8080'));
+}).listen(8080, () => console.log('Skjold Notat updater på :8080'));

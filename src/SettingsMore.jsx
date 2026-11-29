@@ -3,7 +3,7 @@ import { importMarkdownFiles, filesFromZip, makeZip, pageToMd, download, printPa
 import { uploadFile, pickFile, fileUrl } from './api.js';
 
 const fmt = d => d ? new Date(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
-const agentName = a => !a ? 'Ukjent enhet' : /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Electron/.test(a) ? 'Marg for Mac' : /Macintosh/.test(a) ? 'Mac (nettleser)' : /Windows/.test(a) ? 'Windows' : /curl/.test(a) ? 'Skript' : 'Nettleser';
+const agentName = a => !a ? 'Ukjent enhet' : /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Electron/.test(a) ? 'Skjold Notat for Mac' : /Macintosh/.test(a) ? 'Mac (nettleser)' : /Windows/.test(a) ? 'Windows' : /curl/.test(a) ? 'Skript' : 'Nettleser';
 
 // Små komponenter med egen tilstand (hver innstillingsside)
 function Security({ ctx }) {
@@ -35,7 +35,7 @@ function Security({ ctx }) {
     </Group>
     {ctx.admin && <Group title="Single sign-on (OIDC)">
       <div style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px', lineHeight: 1.5 }}>Fungerer med Authentik, Keycloak, Google m.fl. Opprett en OAuth2/OpenID-klient med redirect-adressen <code>{ctx.base}/api/sso/callback</code>.</div>
-      {[['oidc_name', 'Navn på knappen', 'Authentik'], ['oidc_issuer', 'Issuer-adresse', 'https://auth.kristo.no/application/o/marg/'], ['oidc_client_id', 'Client ID', ''], ['oidc_client_secret', 'Client secret', ctx.s?.oidc_client_secret_set ? '••••••••  (lagret)' : ''], ['public_url', 'Offentlig adresse til Marg', ctx.base]].map(([k, l, ph]) =>
+      {[['oidc_name', 'Navn på knappen', 'Authentik'], ['oidc_issuer', 'Issuer-adresse', 'https://auth.kristo.no/application/o/skjold-notat/'], ['oidc_client_id', 'Client ID', ''], ['oidc_client_secret', 'Client secret', ctx.s?.oidc_client_secret_set ? '••••••••  (lagret)' : ''], ['public_url', 'Offentlig adresse til Skjold Notat', ctx.base]].map(([k, l, ph]) =>
         <Row key={k} label={l}><input type={k.includes('secret') ? 'password' : 'text'} value={ctx.v(k)} placeholder={ph} onChange={e => ctx.set(k, e.target.value)} style={{ ...field, ...(k === 'oidc_name' ? {} : mono), maxWidth: 280 }} /></Row>)}
       <Row label="Lag konto automatisk ved første innlogging" desc="Av: bare personer som allerede er lagt til kan logge inn med SSO"><ctx.Toggle on={ctx.v('oidc_auto_create') === 'true'} onChange={x => ctx.set('oidc_auto_create', String(x))} /></Row>
       {ctx.dirty(['oidc_', 'public_url']) && <button style={btn('var(--text)', 'var(--bg)')} onClick={() => ctx.save(['oidc_', 'public_url'])}>Lagre</button>}
@@ -102,7 +102,7 @@ function Webhooks({ ctx }) {
   useEffect(() => { load(); }, []);
   const call = b => api('/api/webhooks', { method: 'POST', body: JSON.stringify(b) });
   return <Group title="Webhooks">
-    <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 8 }}>Marg sender en POST med <code>page.created</code>, <code>page.updated</code> og <code>page.deleted</code> når sidene dine endres. Signatur i <code>X-Marg-Signature</code> (HMAC-SHA256).</div>
+    <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 8 }}>Skjold Notat sender en POST med <code>page.created</code>, <code>page.updated</code> og <code>page.deleted</code> når sidene dine endres. Signatur i <code>X-Marg-Signature</code> (HMAC-SHA256).</div>
     {(list || []).map(h => <Row key={h.id} label={<span style={{ ...mono, fontSize: 13 }}>{h.url}</span>} desc={'Lagt til ' + fmt(h.created_at)}>
       <Toggle on={h.enabled} onChange={x => call({ id: h.id, enabled: x }).then(load)} />
       <button style={btn('var(--red-bg)', 'var(--red-fg)')} onClick={() => call({ id: h.id, remove: true }).then(load)}>Fjern</button></Row>)}
@@ -118,7 +118,7 @@ function Mcp({ ctx }) {
   const [list, setList] = useState(null), [name, setName] = useState('Claude'), [token, setToken] = useState('');
   const load = () => api('/api/tokens').then(setList).catch(e => toast(e.message));
   useEffect(() => { load(); }, []);
-  const cfg = JSON.stringify({ mcpServers: { marg: { type: 'http', url: `${base}/api/mcp`, headers: { Authorization: `Bearer ${token || '<nøkkel>'}` } } } }, null, 2);
+  const cfg = JSON.stringify({ mcpServers: { 'skjold-notat': { type: 'http', url: `${base}/api/mcp`, headers: { Authorization: `Bearer ${token || '<nøkkel>'}` } } } }, null, 2);
   return <>
     <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>Koble Claude, Cursor eller andre MCP-klienter til notatene dine. Verktøy: søk i sider, les side, lag side og legg til tekst.</div>
     <Group title="API-nøkler">
@@ -158,13 +158,13 @@ function ImportExport({ ctx }) {
       <Row label="Notion" desc="Eksporter fra Notion som «Markdown & CSV» (ZIP) og velg filen her"><button style={btn()} disabled={!!busy} onClick={() => run('notion', async () => { const f = await pickFile('.zip'); if (!f) return; const files = await filesFromZip(f); if (!files.length) throw new Error('Fant ingen Markdown-filer i ZIP-filen'); const r = importMarkdownFiles(files, { stripNotionIds: true }); onImport(r, 'Importert fra Notion'); })}>{busy === 'notion' ? 'Importerer …' : 'Importer ZIP'}</button></Row>
       <Row label="Obsidian-hvelv" desc="Velg mappen med .md-filer. Mapper blir sider med undersider"><button style={btn()} disabled={!!busy} onClick={() => run('obs', async () => { const fs = (await pickMany({ dir: true })).filter(f => /\.md$/i.test(f.name)); if (!fs.length) return; const files = await Promise.all(fs.map(async f => ({ path: f.webkitRelativePath || f.name, text: await f.text() }))); onImport(importMarkdownFiles(files), 'Importert fra Obsidian'); })}>{busy === 'obs' ? 'Importerer …' : 'Velg mappe'}</button></Row>
       <Row label="Markdown-filer" desc=".md eller .txt"><button style={btn()} onClick={() => run('md', async () => { const fs = await pickMany({ accept: '.md,.markdown,.txt' }); if (!fs.length) return; const files = await Promise.all(fs.map(async f => ({ path: f.name.replace(/\.txt$/, '.md'), text: await f.text() }))); onImport(importMarkdownFiles(files), 'Importert'); })}>Velg filer</button></Row>
-      <Row label="Marg JSON" desc="Gjenopprett en JSON-eksport (erstatter sidene på denne enheten)"><button style={btn()} onClick={() => run('json', async () => { const f = await pickFile('.json'); if (!f) return; const j = JSON.parse(await f.text()); if (!j.pages) throw new Error('Ugyldig fil'); if (confirm('Erstatte alle sider med innholdet i filen?')) { setData(d => ({ ...d, ...j, server: d.server })); toast('Importert'); } })}>Velg fil</button></Row>
+      <Row label="Skjold Notat JSON" desc="Gjenopprett en JSON-eksport (erstatter sidene på denne enheten)"><button style={btn()} onClick={() => run('json', async () => { const f = await pickFile('.json'); if (!f) return; const j = JSON.parse(await f.text()); if (!j.pages) throw new Error('Ugyldig fil'); if (confirm('Erstatte alle sider med innholdet i filen?')) { setData(d => ({ ...d, ...j, server: d.server })); toast('Importert'); } })}>Velg fil</button></Row>
     </Group>
     <Group title="Eksporter">
       <Row label="Markdown (ZIP)" desc={`${live.length} sider, med mapper for undersider`}><button style={btn()} onClick={() => {
         const pathOf = id => { const p = data.pages[id], name = (p.title || 'Uten tittel').replace(/[\\/:*?"<>|]/g, '-'); return p.parent && data.pages[p.parent] ? pathOf(p.parent) + '/' + name : name; };
-        download(makeZip(live.map(([id, p]) => [pathOf(id) + '.md', pageToMd(p)])), 'marg-eksport.zip'); }}>Last ned</button></Row>
-      <Row label="JSON" desc="Alt innhold, for sikkerhetskopi eller flytting"><button style={btn()} onClick={() => { const { server, ...rest } = data; download(new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' }), 'marg.json'); }}>Last ned</button></Row>
+        download(makeZip(live.map(([id, p]) => [pathOf(id) + '.md', pageToMd(p)])), 'skjold-notat-eksport.zip'); }}>Last ned</button></Row>
+      <Row label="JSON" desc="Alt innhold, for sikkerhetskopi eller flytting"><button style={btn()} onClick={() => { const { server, ...rest } = data; download(new Blob([JSON.stringify(rest, null, 2)], { type: 'application/json' }), 'skjold-notat.json'); }}>Last ned</button></Row>
       <Row label="PDF" desc="Alle sider i ett dokument via utskriftsdialogen"><button style={btn()} onClick={() => printPages(live.map(([, p]) => p), fileUrl) || toast('Tillat popup-vinduer for å skrive ut')}>Skriv ut / lagre som PDF</button></Row>
     </Group>
   </>;
@@ -202,7 +202,7 @@ export function moreSections(ctx) {
       <Row label="Skrivebordsvarsler" desc="Vis et systemvarsel for nye hendelser i innboksen"><Toggle on={prefs.notifyDesktop} onChange={async x => { if (x && 'Notification' in window && Notification.permission !== 'granted') { const p = await Notification.requestPermission(); if (p !== 'granted') return toast('Varsler er blokkert i nettleseren'); } setPref('notifyDesktop', x); }} /></Row>
       <Row label="Kommentarer og omtaler" desc="Når noen kommenterer på sidene dine"><Toggle on={prefs.mentions} onChange={x => setPref('mentions', x)} /></Row>
       <Row label="Påminnelser" desc="Datoer i databaser som er i dag"><Toggle on={prefs.reminders} onChange={x => setPref('reminders', x)} /></Row>
-      <Row label="Test varsel"><button style={btn()} onClick={() => { if ('Notification' in window && Notification.permission === 'granted') new Notification('Marg', { body: 'Varsler fungerer.' }); else toast('Slå på skrivebordsvarsler først'); }}>Send test</button></Row>
+      <Row label="Test varsel"><button style={btn()} onClick={() => { if ('Notification' in window && Notification.permission === 'granted') new Notification('Skjold Notat', { body: 'Varsler fungerer.' }); else toast('Slå på skrivebordsvarsler først'); }}>Send test</button></Row>
     </Group> },
     { id: 'epost', group: 'Konto', label: 'E-post og kalender', icon: '📅', words: 'kalender ics ical google outlook abonnement', render: () => guard(<Group title="Kalenderabonnement">
       <div style={{ fontSize: 13.5, color: 'var(--muted)', margin: '4px 0 10px' }}>Lim inn ICS-adresser (én per linje), f.eks. «hemmelig adresse i iCal-format» fra Google Kalender eller en publisert Outlook-kalender. Hendelsene vises i Kalender.</div>
@@ -214,8 +214,8 @@ export function moreSections(ctx) {
       <Group title="Rekkefølge"><Row label="Sorter sider"><Select value={prefs.sort} onChange={x => setPref('sort', x)} options={[['manual', 'Manuelt'], ['alpha', 'Alfabetisk'], ['edited', 'Sist redigert']]} /></Row></Group>
     </> },
     { id: 'generelt', group: 'Arbeidsområde', label: 'Generelt', icon: '🏠', words: 'navn arbeidsområde', render: () => <Group title="Arbeidsområde">
-      <Row label="Navn" desc="Vises øverst i sidestolpen"><input value={data.workspaceName ?? 'Marg'} onChange={e => setData(d => ({ ...d, workspaceName: e.target.value }))} style={{ ...field, maxWidth: 260 }} /></Row>
-      <Row label="Språk" desc="Marg er på norsk (bokmål)"><span style={{ color: 'var(--muted)', fontSize: 14 }}>Norsk</span></Row>
+      <Row label="Navn" desc="Vises øverst i sidestolpen"><input value={data.workspaceName ?? 'Skjold Notat'} onChange={e => setData(d => ({ ...d, workspaceName: e.target.value }))} style={{ ...field, maxWidth: 260 }} /></Row>
+      <Row label="Språk" desc="Skjold Notat er på norsk (bokmål)"><span style={{ color: 'var(--muted)', fontSize: 14 }}>Norsk</span></Row>
     </Group> },
     { id: 'personer', group: 'Arbeidsområde', label: 'Personer', icon: '👥', words: 'medlemmer gjester roller inviter brukere', render: () => guardLogin(<People ctx={ctx} />) },
     { id: 'sikkerhet', group: 'Arbeidsområde', label: 'Sikkerhet', icon: '🔐', words: 'passord tofaktor 2fa totp enheter logg ut', render: () => guardLogin(<Security ctx={ctx} />) },
@@ -230,7 +230,7 @@ export function moreSections(ctx) {
       <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 14 }}>Start et opptak fra «Møtenotater» i sidestolpen. Etterpå lager AI sammendrag, beslutninger og gjøremål, og gjøremålene kan legges i Oppgaver.</div>
     </>) },
     { id: 'tilk', group: 'Funksjoner', label: 'Tilkoblinger', icon: '🔗', words: 'webhook integrasjon', render: () => guardLogin(<Webhooks ctx={ctx} />) },
-    { id: 'mcp', group: 'Funksjoner', label: 'Marg MCP', icon: '🧩', words: 'mcp claude api nøkkel token', render: () => guardLogin(<Mcp ctx={ctx} />) },
+    { id: 'mcp', group: 'Funksjoner', label: 'Skjold Notat MCP', icon: '🧩', words: 'mcp claude api nøkkel token', render: () => guardLogin(<Mcp ctx={ctx} />) },
     { id: 'emoji', group: 'Funksjoner', label: 'Emoji', icon: '😀', words: 'egne emoji last opp', render: () => <Emojis ctx={ctx} /> },
     { id: 'offline', group: 'Funksjoner', label: 'Offline', icon: '✈️', words: 'offline lokal lagring synk', render: () => <Offline ctx={ctx} /> }
   ];

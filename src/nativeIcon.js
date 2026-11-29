@@ -1,4 +1,6 @@
 // Bytter ikonet på hjemskjermen (iOS/Android) eller i Dock (Mac-appen).
+// Interne ikonnavn i iOS-/Android-prosjektet. Beholdes uendret for eksisterende installasjoner;
+// bildene bak dem er Skjold-variantene Lys (a), Mørk (b) og Gull (c).
 const NAMES = { a: 'Ark', b: 'Krystall', c: 'Marg' };
 
 async function svgToPng(svg, size = 512) {

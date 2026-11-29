@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Marg – Proxmox VE helper script
+# Skjold Notat – Proxmox VE helper script
+# (Interne navn som containernavnet «marg», /opt/marg og marg-update er beholdt for eksisterende installasjoner.)
 # Kjør på Proxmox-verten (som root):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/SebastianKristo/notat-program/HEAD/scripts/proxmox-install.sh)"
 #
-# Lager en Debian 12 LXC-container med Docker og starter Marg-backenden. Ingen spørsmål:
+# Lager en Debian 12 LXC-container med Docker og starter Skjold Notat-backenden. Ingen spørsmål:
 # ID, lagring, nettverk og passord velges automatisk. Ollama og oppdateringer styres fra appen
 # (Innstillinger). Alt kan likevel overstyres med miljøvariabler:
 #   CTID, CT_NAME, STORAGE, BRIDGE, IP (dhcp | 192.168.1.50/24), GATEWAY, DISK_GB, RAM_MB, CORES,
@@ -35,7 +36,7 @@ STORAGE="${STORAGE:-$(pvesm status --content rootdir --enabled 2>/dev/null | awk
 [[ "$IP" != "dhcp" && -z "${GATEWAY:-}" ]] && GATEWAY=$(ip route | awk '/default/ {print $3; exit}')
 pct status "$CTID" &>/dev/null && die "Container $CTID finnes allerede."
 
-echo -e "\n  ${GN}Marg${CL} → container $CTID ($CT_NAME) på $STORAGE, $CORES kjerner, ${RAM_MB} MB, ${DISK_GB} GB, $BRIDGE/$IP\n"
+echo -e "\n  ${GN}Skjold Notat${CL} → container $CTID ($CT_NAME) på $STORAGE, $CORES kjerner, ${RAM_MB} MB, ${DISK_GB} GB, $BRIDGE/$IP\n"
 
 msg "Henter Debian 12-mal …"
 pveam update >/dev/null || true
@@ -54,7 +55,7 @@ pct create "$CTID" "$TSTORE:vztmpl/$TEMPLATE" \
   --hostname "$CT_NAME" --cores "$CORES" --memory "$RAM_MB" --swap 1024 \
   --rootfs "$STORAGE:$DISK_GB" --net0 "$NET" \
   --unprivileged 1 --features nesting=1,keyctl=1 \
-  --onboot 1 --ostype debian --tags marg --description "Marg – self-hosted notatapp" >/dev/null
+  --onboot 1 --ostype debian --tags marg --description "Skjold Notat – self-hosted notatapp" >/dev/null
 pct start "$CTID"
 ok "Container $CTID startet"
 
@@ -65,7 +66,7 @@ pct exec "$CTID" -- getent hosts deb.debian.org &>/dev/null || die "Containeren 
 PG_PASS=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 || true)
 MARG_SECRET=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48 || true)
 
-msg "Installerer Docker og Marg (tar noen minutter) …"
+msg "Installerer Docker og Skjold Notat (tar noen minutter) …"
 pct exec "$CTID" -- env REPO_URL="$REPO_URL" BRANCH="$BRANCH" GITHUB_TOKEN="$GITHUB_TOKEN" DOMAIN="${DOMAIN:-:80}" PG_PASS="$PG_PASS" MARG_SECRET="$MARG_SECRET" bash -euo pipefail -c '
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
@@ -99,7 +100,7 @@ cd server && docker compose up -d --build
 UPD
   chmod +x /usr/local/bin/marg-update
 '
-ok "Marg kjører"
+ok "Skjold Notat kjører"
 
 CT_IP=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
 URL="http://$CT_IP"; [[ -n "$DOMAIN" ]] && URL="https://$DOMAIN"
@@ -109,8 +110,8 @@ cat <<DONE
 
  ${GN}Ferdig!${CL}  Container $CTID ($CT_NAME) – $CT_IP
 
-   Åpne Marg-appen → trykk M-logoen → serveradresse ${GN}$URL${CL} → Opprett konto.
-   Første konto blir administrator. Under Innstillinger setter du opp Marg AI
+   Åpne Skjold Notat-appen → trykk på logoen øverst → serveradresse ${GN}$URL${CL} → Opprett konto.
+   Første konto blir administrator. Under Innstillinger setter du opp Skjold Notat AI
    (Ollama på Mac mini, Gemini, Claude), sikkerhetskopi til SMB og oppdaterer serveren.
 
    ${YW}Ollama på Mac-en må lytte på nettverket:${CL} launchctl setenv OLLAMA_HOST 0.0.0.0  (start Ollama på nytt)

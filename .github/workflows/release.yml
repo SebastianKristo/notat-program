@@ -22,7 +22,7 @@ jobs:
       - run: npm run build
       - run: npx cap add android && npx cap sync android
       - name: App icon
-        run: npx capacitor-assets generate --android --iconBackgroundColor '#1d1c1a' --iconBackgroundColorDark '#1d1c1a'
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b0b0c' --iconBackgroundColorDark '#0b0b0c'
       - name: Alternative app icons
         run: python3 scripts/native-icons.py android
       - name: Allow http to self-hosted server
@@ -30,9 +30,9 @@ jobs:
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
-      - run: mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk out/Marg-android.apk
+      - run: mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk out/Skjold-Notat-android.apk
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: out/Marg-android.apk }
+        with: { name: android, path: out/Skjold-Notat-android.apk }
 
   ios:
     runs-on: macos-15
@@ -44,7 +44,7 @@ jobs:
       - run: npm run build
       - run: npx cap add ios && npx cap sync ios
       - name: App icon
-        run: npx capacitor-assets generate --ios --iconBackgroundColor '#1d1c1a'
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#0b0b0c'
       - name: Alternative app icons
         run: python3 scripts/native-icons.py ios
       - name: Build unsigned IPA (iPhone + iPad)
@@ -56,9 +56,9 @@ jobs:
             TARGETED_DEVICE_FAMILY="1,2" ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS=YES ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES="Ark Krystall Marg" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir -p Payload out
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qr out/Marg-ios-unsigned.ipa Payload
+          zip -qr out/Skjold-Notat-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: ios, path: out/Marg-ios-unsigned.ipa }
+        with: { name: ios, path: out/Skjold-Notat-ios-unsigned.ipa }
 
   mac:
     runs-on: macos-15
@@ -83,12 +83,12 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: Marg ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: Skjold Notat ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
           files: files/*
           body: |
-            Marg – privat skrive- og notatapp.
+            Skjold Notat – privat skrive- og notatapp.
 
-            - **Marg-android.apk** – Android (telefon og nettbrett). Installer direkte.
-            - **Marg-ios-unsigned.ipa** – iPhone og iPad. Usignert: installer med Sideloadly/AltStore, eller signer med egen Apple-konto.
-            - **Marg-*-mac.dmg** – macOS (Apple Silicon + Intel). Usignert: høyreklikk → Åpne første gang.
+            - **Skjold-Notat-android.apk** – Android (telefon og nettbrett). Installer direkte.
+            - **Skjold-Notat-ios-unsigned.ipa** – iPhone og iPad. Usignert: installer med Sideloadly/AltStore, eller signer med egen Apple-konto.
+            - **Skjold-Notat-*-mac.dmg** – macOS (Apple Silicon + Intel). Usignert: høyreklikk → Åpne første gang.

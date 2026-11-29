@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Legger inn de tre appikonene (Ark, Krystall, Marg) som alternative ikoner i de genererte
-Capacitor-prosjektene, slik at @capacitor-community/app-icon kan bytte ikon på hjemskjermen.
+"""Legger inn de tre appikonene som alternative ikoner i de genererte Capacitor-prosjektene, slik at
+@capacitor-community/app-icon kan bytte ikon på hjemskjermen. Navnene Ark, Krystall og Marg er interne og
+beholdes for eksisterende installasjoner; bildene er Skjold-variantene Lys, Mørk og Gull (`npm run icons`).
 Bruk: python3 scripts/native-icons.py android|ios"""
 import json, os, re, shutil, sys
 

@@ -121,7 +121,7 @@ export function AutomationsModal({ list, onChange, onClose }) {
     <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 12 }}>Utløser → handling. Kjøres når status endres i denne databasen.</div>
     {list.map(a => <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
       <span style={{ flex: 1, fontSize: 14.5 }}>{a.label}</span>
-      <span onClick={() => onChange(list.map(x => x.id === a.id ? { ...x, on: !x.on } : x))} style={{ position: 'relative', width: 34, height: 20, borderRadius: 10, background: a.on ? '#2f80ed' : 'var(--s7)', cursor: 'pointer', transition: 'background 150ms' }}><span style={{ position: 'absolute', top: 2, left: a.on ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 150ms' }} /></span>
+      <span onClick={() => onChange(list.map(x => x.id === a.id ? { ...x, on: !x.on } : x))} style={{ position: 'relative', width: 34, height: 20, borderRadius: 10, background: a.on ? 'var(--accent)' : 'var(--s7)', cursor: 'pointer', transition: 'background 150ms' }}><span style={{ position: 'absolute', top: 2, left: a.on ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 150ms' }} /></span>
       <span onClick={() => onChange(list.filter(x => x.id !== a.id))} style={{ cursor: 'pointer', color: 'var(--faint)' }}>×</span></div>)}
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, flexWrap: 'wrap', fontSize: 14 }}>
       Når Status blir <select value={when} onChange={e => setWhen(e.target.value)} style={{ ...fi, width: 'auto', height: 32 }}>{ORDER.map(x => <option key={x}>{x}</option>)}</select>

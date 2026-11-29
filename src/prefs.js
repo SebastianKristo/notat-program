@@ -15,7 +15,7 @@ export function usePrefs() {
     r.dataset.contrast = hc ? 'high' : 'normal';
     r.style.setProperty('--zoom', { small: .92, standard: 1, large: 1.1 }[prefs.font] || 1);
     const light = prefs.theme === 'light' || (prefs.theme === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#ffffff' : '#191919');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#ffffff' : '#0b0b0c');
   }, [prefs]);
   return [prefs, (k, v) => setPrefs(p => ({ ...p, [k]: v }))];
 }
