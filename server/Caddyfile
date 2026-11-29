@@ -1,10 +1,10 @@
 {$DOMAIN} {
 	encode gzip
 	handle /p/* {
-		reverse_proxy api:3000
+		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 	handle /api/* {
-		reverse_proxy api:3000 {
+		reverse_proxy {$API_UPSTREAM:api:3000} {
 			flush_interval -1
 		}
 	}

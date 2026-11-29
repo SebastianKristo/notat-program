@@ -4,3 +4,4 @@ release
 /android
 /ios
 *.log
+__pycache__

@@ -1,8 +1,8 @@
 {
   "name": "marg",
-  "productName": "Marg",
+  "productName": "Skjold Notat",
   "version": "1.0.0",
-  "description": "Marg – privat skrive- og notatapp",
+  "description": "Skjold Notat – privat skrive- og notatapp (Skjold Lab)",
   "author": "Sebastian Kristo",
   "private": true,
   "main": "electron/main.cjs",
@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron": "electron .",
+    "icons": "node scripts/icons.mjs",
     "dist:mac": "vite build && electron-builder --mac dmg --universal --publish never"
   },
   "dependencies": {
@@ -19,6 +20,8 @@
     "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.0.0",
     "@capacitor/ios": "^7.0.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/sora": "^5.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -28,11 +31,12 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
+    "sharp": "^0.35.6",
     "vite": "^6.0.0"
   },
   "build": {
     "appId": "no.kristo.marg",
-    "productName": "Marg",
+    "productName": "Skjold Notat",
     "files": [
       "dist/**",
       "electron/**"
@@ -43,7 +47,7 @@
       "identity": null
     },
     "dmg": {
-      "artifactName": "Marg-${version}-mac.dmg"
+      "artifactName": "Skjold-Notat-${version}-mac.dmg"
     },
     "directories": {
       "output": "release"

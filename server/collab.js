@@ -15,7 +15,7 @@ export function createCollab({ db, send, readJson, audit, isAdmin, settings, sav
   const ssoOn = () => !!(settings.oidc_issuer && settings.oidc_client_id);
   const discovery = async () => (await fetch(settings.oidc_issuer.replace(/\/$/, '') + '/.well-known/openid-configuration', { signal: AbortSignal.timeout(8000) })).json();
   const publicBase = req => settings.public_url?.replace(/\/$/, '') || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
-  const html = (res, code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marg</title><body style="font:16px -apple-system,system-ui;background:#191919;color:#ebebe9;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><div style="font-size:40px">${code === 200 ? '✓' : '⚠️'}</div><p>${msg}</p></div><script>setTimeout(()=>window.close(),1500)</script>`); };
+  const html = (res, code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skjold Notat</title><body style="font:16px Sora,-apple-system,system-ui,sans-serif;background:#0b0b0c;color:#f2f2ee;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><div style="font-size:40px">${code === 200 ? '✓' : '⚠️'}</div><p>${msg}</p></div><script>setTimeout(()=>window.close(),1500)</script>`); };
 
   // ---------- Notion-API ----------
   const NOTION = 'https://api.notion.com/v1';
@@ -137,7 +137,7 @@ export function createCollab({ db, send, readJson, audit, isAdmin, settings, sav
         const token = crypto.randomBytes(32).toString('hex');
         await db.query('INSERT INTO sessions(token, user_id, user_agent) VALUES ($1,$2,$3)', [token, u.id, 'SSO · ' + String(req.headers['user-agent'] || '').slice(0, 180)]);
         Object.assign(p, { token, email: u.email }); audit(u.id, 'login_sso', settings.oidc_name || 'SSO');
-        html(res, 200, 'Du er logget inn. Gå tilbake til Marg.');
+        html(res, 200, 'Du er logget inn. Gå tilbake til Skjold Notat.');
       } catch (e) { p.error = e.message; html(res, 400, e.message); }
     },
     'GET /api/sso/poll': async (req, res) => {

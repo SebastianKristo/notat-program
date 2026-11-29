@@ -1,4 +1,4 @@
-// Marg backup: sikkerhetskopi av databasen til en SMB-deling, planlagt og manuelt, med gjenoppretting.
+// Skjold Notat backup (filnavnene marg-*.marg-backup beholdes for eksisterende kopier): sikkerhetskopi av databasen til en SMB-deling, planlagt og manuelt, med gjenoppretting.
 // Innstillingene (server, bruker, passord, tidsplan …) leses fra settings-tabellen som appen skriver til.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -47,7 +47,7 @@ async function list(c) {
 async function test() {
   const c = await cfg();
   if (dir(c)) await smb(c, `mkdir ${q(dir(c))}`).catch(() => {});
-  const tmp = path.join(os.tmpdir(), 'marg-test.txt'); fs.writeFileSync(tmp, 'Marg skrivetest\n');
+  const tmp = path.join(os.tmpdir(), 'marg-test.txt'); fs.writeFileSync(tmp, 'Skjold Notat skrivetest\n');
   await smb(c, `${cd(c)}put ${tmp} .marg-skrivetest; del .marg-skrivetest`);
   const du = await smb(c, 'du').catch(() => '');
   const m = du.match(/(\d+) blocks of size (\d+)\. (\d+) blocks available/);
@@ -104,7 +104,7 @@ async function unpack(c, { name, buffer }) {
   }
   job.step = 'Pakker ut'; job.pct = 50;
   await sh('tar', ['--zstd', '-xf', file, '-C', work]);
-  if (!fs.existsSync(path.join(work, 'db.dump'))) throw new Error('Filen er ikke en Marg-sikkerhetskopi');
+  if (!fs.existsSync(path.join(work, 'db.dump'))) throw new Error('Filen er ikke en sikkerhetskopi fra Skjold Notat');
   return work;
 }
 
@@ -168,4 +168,4 @@ http.createServer(async (req, res) => {
     if (req.url === '/pages' && req.method === 'POST') { const { name, email } = await body(req); return send(res, 200, await pagesIn(name, email)); }
     send(res, 404, {});
   } catch (e) { send(res, 200, { ok: false, error: e.message }); }
-}).listen(8090, () => console.log('Marg backup på :8090'));
+}).listen(8090, () => console.log('Skjold Notat backup på :8090'));

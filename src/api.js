@@ -1,4 +1,4 @@
-// Felles kall mot Marg-serveren. Settes opp av App med serveradresse og innlogging.
+// Felles kall mot Skjold Notat-serveren. Settes opp av App med serveradresse og innlogging.
 let base = '', headers = {};
 export const configureApi = (server, authHeader) => { base = (server || '').replace(/\/$/, ''); headers = authHeader || {}; };
 export const loggedIn = () => !!headers.Authorization;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { BARS, MARK_W, MARK_H } from './brand.mjs';
 
 const S = ({ size = 22, children, fill }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
 
@@ -15,8 +16,22 @@ export const Icon = {
   db: ({ size = 22 }) => <S size={size}><rect x="4" y="4.5" width="16" height="15" rx="2" /><path d="M4 9.5h16M4 14.5h16M10 4.5v15" /></S>
 };
 
+// Skjold-merket. Strekene følger tekstfargen; den midterste er gull.
+export function Mark({ size = 20, color = 'var(--text)', mid = 'var(--gold-mark)' }) {
+  return <svg width={size * MARK_W / MARK_H} height={size} viewBox={`0 0 ${MARK_W} ${MARK_H}`} style={{ display: 'block', flex: 'none' }} aria-hidden="true">
+    {BARS.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={b.rx} fill={b.mid ? mid : color} />)}</svg>;
+}
+
+// Ordmerket «SKJOLD Notat»
+export function Wordmark({ size = 15 }) {
+  return <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: size * 0.35, fontFamily: 'var(--font)', fontSize: size, lineHeight: 1, whiteSpace: 'nowrap' }}>
+    <span style={{ fontWeight: 600, letterSpacing: size * 0.233 }}>SKJOLD</span><span style={{ fontWeight: 300, color: 'var(--gold-text)' }}>Notat</span></span>;
+}
+
+// AI-knappen og AI-skjermen: merket i en rund brikke
 export function Logo({ size = 30, r, round }) {
-  return <span style={{ width: size, height: size, flex: 'none', borderRadius: round ? '50%' : (r ?? size / 2), background: 'var(--text)', color: 'var(--bg)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: size * 0.45 }}>M</span>;
+  return <span style={{ width: size, height: size, flex: 'none', borderRadius: round ? '50%' : (r ?? size / 2), background: 'var(--logo-bg)', display: 'grid', placeItems: 'center' }}>
+    <Mark size={size * 0.44} color="var(--logo-fg)" /></span>;
 }
 
 // Linjeikoner for sider (fanen «Ikon» i ikonvelgeren), 16 px, strek 1,7

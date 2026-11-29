@@ -1,8 +1,8 @@
 {
   "appId": "no.kristo.marg",
-  "appName": "Marg",
+  "appName": "Skjold Notat",
   "webDir": "dist",
-  "backgroundColor": "#191919",
+  "backgroundColor": "#0b0b0c",
   "ios": { "contentInset": "never" },
   "android": { "allowMixedContent": true }
 }
