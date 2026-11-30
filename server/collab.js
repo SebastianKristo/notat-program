@@ -6,7 +6,7 @@ import path from 'node:path';
 const rid = () => crypto.randomBytes(5).toString('base64url');
 const KEEP = ['parent', 'fav', 'private', 'trashed'];   // eierens egne felt som ikke overskrives av andre
 
-export function createCollab({ db, send, readJson, audit, isAdmin, settings, saveWs, workspace, FILES, cors, hash, skjold, publicBase }) {
+export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = async () => 'member', settings, saveWs, workspace, FILES, cors, hash, skjold, publicBase }) {
   const userByEmail = async email => (await db.query('SELECT id, email FROM users WHERE email=$1', [String(email || '').toLowerCase().trim()])).rows[0];
 
   // ---------- SSO (OIDC authorization code) ----------
@@ -54,11 +54,13 @@ export function createCollab({ db, send, readJson, audit, isAdmin, settings, sav
       if (!claims.email && d.userinfo_endpoint) claims = { ...claims, ...(await (await fetch(d.userinfo_endpoint, { headers: { Authorization: `Bearer ${tok.access_token}` } })).json()) };
       if (!claims.email) throw new Error('Innloggingstjenesten sendte ingen e-post');
       // Kontoen kobles til en eksisterende bruker med samme e-post.
+      // Eieren av Skjold-koblingen blir administrator. Ellers følger rollen reglene i setup.js.
       let u = await userByEmail(claims.email);
+      const role = await ssoRole(claims.email, name);
       if (!u) {
-        if (!(await prov.mayCreate(claims.email))) throw new Error('Ingen konto for ' + claims.email);
-        u = (await db.query('INSERT INTO users(email, pw_hash, role) VALUES ($1,$2,$3) ON CONFLICT (email) DO UPDATE SET email=excluded.email RETURNING id, email', [claims.email.toLowerCase().trim(), hash(crypto.randomBytes(24).toString('hex')), 'member'])).rows[0];
-      }
+        if (role !== 'admin' && !(await prov.mayCreate(claims.email))) throw new Error('Ingen konto for ' + claims.email);
+        u = (await db.query('INSERT INTO users(email, pw_hash, role) VALUES ($1,$2,$3) ON CONFLICT (email) DO UPDATE SET email=excluded.email RETURNING id, email', [claims.email.toLowerCase().trim(), hash(crypto.randomBytes(24).toString('hex')), role])).rows[0];
+      } else if (role === 'admin' && name === 'skjold') await db.query("UPDATE users SET role='admin' WHERE id=$1", [u.id]);
       if (name === 'skjold') await db.query('UPDATE users SET skjold_sub=$2, name=coalesce($3, name), picture=coalesce($4, picture) WHERE id=$1', [u.id, claims.sub || null, claims.name || null, claims.picture || null]);
       const token = crypto.randomBytes(32).toString('hex');
       await db.query('INSERT INTO sessions(token, user_id, user_agent) VALUES ($1,$2,$3)', [token, u.id, prov.label + ' · ' + String(req.headers['user-agent'] || '').slice(0, 180)]);

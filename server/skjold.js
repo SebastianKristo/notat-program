@@ -47,10 +47,11 @@ export function dbMembers(db, hash) {
       for (const m of list) {
         const email = String(m.email || '').toLowerCase().trim(); if (!email) continue;
         const u = (await db.query('SELECT id FROM users WHERE email=$1', [email])).rows[0];
-        if (u) { await db.query('UPDATE users SET name=coalesce($2, name), picture=$3, skjold_sub=coalesce($4, skjold_sub) WHERE id=$1', [u.id, m.name || null, m.picture || null, m.sub || null]); linked++; }
+        // Eieren av koblingen blir administrator. Andre beholder rollen de har.
+        if (u) { await db.query(`UPDATE users SET name=coalesce($2, name), picture=$3, skjold_sub=coalesce($4, skjold_sub)${m.role === 'owner' ? ", role='admin'" : ''} WHERE id=$1`, [u.id, m.name || null, m.picture || null, m.sub || null]); linked++; }
         else {
           await db.query('INSERT INTO users(email, pw_hash, role, name, picture, skjold_sub) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (email) DO NOTHING',
-            [email, hash(crypto.randomBytes(24).toString('hex')), m.role === 'guest' ? 'guest' : 'member', m.name || null, m.picture || null, m.sub || null]);
+            [email, hash(crypto.randomBytes(24).toString('hex')), m.role === 'owner' ? 'admin' : m.role === 'guest' ? 'guest' : 'member', m.name || null, m.picture || null, m.sub || null]);
           created++;
         }
       }

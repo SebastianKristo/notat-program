@@ -26,12 +26,13 @@ before(async () => {
 });
 after(() => new Promise(ok => idp.close(ok)));
 
-function setup({ oidc = true } = {}) {
+function setup({ oidc = true, ssoRole } = {}) {
   const users = [{ id: 1, email: 'eier@eksempel.no' }, { id: 2, email: 'venn@eksempel.no' }], sessions = [], updates = [];
   const db = {
     async query(sql, p = []) {
       if (sql.startsWith('SELECT id, email FROM users WHERE email=$1')) return { rows: users.filter(u => u.email === p[0]) };
-      if (sql.startsWith('INSERT INTO users')) { const u = { id: users.length + 1, email: p[0] }; users.push(u); return { rows: [u] }; }
+      if (sql.startsWith('INSERT INTO users')) { const u = { id: users.length + 1, email: p[0], role: p[2] }; users.push(u); return { rows: [u] }; }
+      if (sql.startsWith("UPDATE users SET role='admin'")) { users.find(u => u.id === p[0]).role = 'admin'; return { rows: [] }; }
       if (sql.startsWith('UPDATE users SET skjold_sub')) { updates.push(p); return { rows: [] }; }
       if (sql.startsWith('INSERT INTO sessions')) { sessions.push(p); return { rows: [] }; }
       throw new Error('Uventet SQL: ' + sql);
@@ -39,7 +40,7 @@ function setup({ oidc = true } = {}) {
   };
   const skjold = { oidc: () => oidc ? { issuer, client_id: 'klient', client_secret: 'hemmelig' } : null, publicUrl: () => 'https://notat.eksempel.no', isMember: async e => e === 'ny@eksempel.no' };
   const send = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-  const c = createCollab({ db, send, readJson: async () => ({}), audit: () => {}, isAdmin: async () => false, settings: {}, saveWs: async () => {}, workspace: async () => ({}), FILES: '/tmp', cors: {}, hash: s => 'h:' + s, skjold, publicBase: () => 'http://lokal' });
+  const c = createCollab({ db, send, ...(ssoRole ? { ssoRole } : {}), readJson: async () => ({}), audit: () => {}, isAdmin: async () => false, settings: {}, saveWs: async () => {}, workspace: async () => ({}), FILES: '/tmp', cors: {}, hash: s => 'h:' + s, skjold, publicBase: () => 'http://lokal' });
   return { c, users, sessions, updates };
 }
 const call = async (h, url) => {
@@ -102,4 +103,29 @@ test('uten kobling er Skjold-innlogging av', async () => {
   const { c } = setup({ oidc: false });
   const res = await call(c.routes['GET /api/auth/skjold/start'], '/api/auth/skjold/start?state=state-dddddddddddddddd');
   assert.equal(res.code, 400);
+});
+
+// Rollene fra setup.js: eieren av Skjold-koblingen blir administrator.
+import { createSetup } from '../setup.js';
+const roles = owner => createSetup({ db: { query: async () => ({ rows: [{ n: 2 }] }) }, skjold: { status: () => ({ connected: true, account: { email: owner } }) } }).ssoRole;
+
+test('eieren av Skjold-koblingen får administratorkonto ved første innlogging', async () => {
+  const { c, users } = setup({ ssoRole: roles('Sjef@Eksempel.no') });
+  const res = await login(c, 'sjef@eksempel.no', 'state-eeeeeeeeeeeeeeee');
+  assert.equal(res.code, 200, res.body);
+  assert.deepEqual([users.at(-1).email, users.at(-1).role], ['sjef@eksempel.no', 'admin']);
+});
+
+test('eieren som allerede har konto blir administrator', async () => {
+  const { c, users } = setup({ ssoRole: roles('venn@eksempel.no') });
+  const res = await login(c, 'venn@eksempel.no', 'state-ffffffffffffffff');
+  assert.equal(res.code, 200, res.body);
+  assert.equal(users.find(u => u.email === 'venn@eksempel.no').role, 'admin');
+});
+
+test('et vanlig medlem fra Skjold blir medlem, ikke administrator', async () => {
+  const { c, users } = setup({ ssoRole: roles('sjef@eksempel.no') });
+  const res = await login(c, 'ny@eksempel.no', 'state-gggggggggggggggg');
+  assert.equal(res.code, 200, res.body);
+  assert.equal(users.at(-1).role, 'member');
 });
