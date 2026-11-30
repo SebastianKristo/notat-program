@@ -12,6 +12,7 @@ import EmojiPicker from './EmojiPicker.jsx';
 import { AppIcon } from './appicons.jsx';
 import { applyNativeIcon } from './nativeIcon.js';
 import { PersonAvatar, MyAvatar, loadPeople, loadMe } from './Avatar.jsx';
+import Appvelger from './Appvelger.jsx';
 import { startServer, shortServer, webOrigin } from './server.js';
 import { openExternal } from './api.js';
 import { driveAdresse, huskDrive, rensAdresse, godkjentDrive, godkjennDrive, lesNy, sideUrl, sideFraHash, snarveiUrl } from './drive.mjs';
@@ -775,6 +776,7 @@ export default function App() {
             <span style={{ cursor: 'pointer' }} onClick={() => setModal({ type: 'history' })} title="Sidehistorikk">🕘</span>
             <span style={{ cursor: 'pointer' }} onClick={() => setAi(true)}>✦ AI</span>
             <span style={{ cursor: 'pointer', letterSpacing: 2 }} onClick={() => setMenu(!menu)}>···</span></div>}
+          <Appvelger />
         </div>
         <div style={{ flex: '1 1 0', overflow: 'auto', paddingBottom: 60 }} onClick={() => slash !== null && setSlash(null)}>{content}</div>
         {menu && PageMenu}
