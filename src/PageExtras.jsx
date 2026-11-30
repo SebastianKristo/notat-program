@@ -6,7 +6,7 @@ import { Avatar, PersonAvatar, usePeople } from './Avatar.jsx';
 const btn = (bg = 'var(--s3)', fg = 'var(--text)') => ({ height: 34, padding: '0 14px', borderRadius: 8, border: 0, background: bg, color: fg, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' });
 const field = { width: '100%', boxSizing: 'border-box', height: 36, borderRadius: 8, border: 0, background: 'var(--s3)', color: 'var(--text)', padding: '0 11px', font: 'inherit', fontSize: 14 };
 const fmt = d => new Date(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const needLogin = <div style={{ color: 'var(--muted)', fontSize: 14 }}>Logg inn på serveren (Innstillinger → Min konto) for å bruke dette.</div>;
+const needLogin = <div style={{ color: 'var(--muted)', fontSize: 14 }}>Logg inn på serveren for å bruke dette.</div>;
 
 export function Modal({ title, onClose, width = 520, children, footer }) {
   useEffect(() => { const f = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
@@ -212,7 +212,7 @@ export function MeetingModal({ onClose, onDone, ask, toast }) {
       </div>
       {err && <div style={{ color: 'var(--red-fg)', fontSize: 13.5, marginBottom: 10 }}>{err}</div>}
       {(text || st === 'rec') && <textarea value={text} placeholder="Teksten dukker opp her etter ca. 20 sekunder …" onChange={e => setText(e.target.value)} rows={8} style={{ ...field, height: 'auto', padding: 10, resize: 'vertical' }} />}
-      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 10 }}>Opptaket sendes i biter til whisper på serveren din mens du snakker (Innstillinger → Møtenotater). Ingenting går ut av nettverket med mindre du har valgt Gemini eller Claude for sammendraget.</div>
+      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 10 }}>Opptaket sendes i biter til whisper på serveren din mens du snakker (Innstillinger → Skjold Notat AI). Ingenting går ut av nettverket med mindre du har valgt Gemini eller Claude for sammendraget.</div>
     </>}
   </Modal>;
 }

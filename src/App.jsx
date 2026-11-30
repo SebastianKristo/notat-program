@@ -12,6 +12,8 @@ import EmojiPicker from './EmojiPicker.jsx';
 import { AppIcon } from './appicons.jsx';
 import { applyNativeIcon } from './nativeIcon.js';
 import { PersonAvatar, loadPeople } from './Avatar.jsx';
+import { startServer, shortServer } from './server.js';
+import AuthGate from './Auth.jsx';
 
 const KEY = 'marg:v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -25,7 +27,7 @@ const migrate = d => ({
   inbox: d.inbox || seedInbox(),
   templates: d.templates || []
 });
-const initial = () => withIds(migrate(load() || { pages: seedPages(), rows: seedRows(), recent: seedRecent, priv: seedPrivate, server: 'https://notes.kristo.no' }));
+const initial = () => { const d = withIds(migrate(load() || { pages: seedPages(), rows: seedRows(), recent: seedRecent, priv: seedPrivate })); return { ...d, server: startServer(d.server) }; };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const glass = { background: 'var(--glass)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.4)' };
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -105,6 +107,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const tt = useRef(); const msgRef = useRef();
   const sync = useSync(data, setData);
+  useEffect(() => { if (!sync.auth.token) { setSettings(false); setSettingsTab(null); } }, [sync.auth.token]);   // lukk innstillingene ved utlogging
   configureApi(data.server, sync.authHeader);
   useEffect(() => { loadPeople(true); }, [sync.auth.token, data.server]);   // navn og profilbilder for personene på serveren
   useEffect(() => {
@@ -675,6 +678,12 @@ export default function App() {
   const content = screen === 'page' ? PageView() : screen === 'db' ? DbView() : screen === 'cal' ? Cal() : screen === 'inbox' ? Inbox() : screen === 'trash' ? Trash() : screen === 'search' ? Search : Home();
 
   // ---------- wide (iPad / Mac) ----------
+  // Uten innlogging: velkomst eller innlogging i stedet for appen.
+  if (!sync.auth.token) return <>
+    <AuthGate data={data} setData={setData} sync={sync} toast={showToast} />
+    {toast && <div style={{ ...toastSt(30), position: 'fixed', zIndex: 60 }}>{toast}</div>}
+  </>;
+
   if (wide) {
     const nav = (k, label, ic, f, extra) => <div className="press" onClick={f || (() => { setScreen(k); setMenu(false); })} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30, padding: '0 12px', margin: '0 6px', borderRadius: 6, cursor: 'pointer', fontSize: 14, color: screen === k ? 'var(--text)' : 'var(--text3)', background: screen === k ? 'var(--s3)' : 'transparent' }}><span style={{ width: 17, display: 'grid', placeItems: 'center' }}>{ic}</span>{label}{extra}</div>;
     const tabLabel = t => t.screen === 'page' || t.screen === 'db' ? (pages[t.pageId]?.title || 'Uten tittel') : { home: 'Hjem', cal: 'Kalender', inbox: 'Innboks', search: 'Søk', trash: 'Papirkurv' }[t.screen];
@@ -692,7 +701,7 @@ export default function App() {
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
       <aside style={{ width: 250, flex: 'none', background: 'var(--s1)', boxShadow: 'inset -1px 0 0 var(--line)', display: 'flex', flexDirection: 'column' }}>
-        <div onClick={() => setSettings(true)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 10px', cursor: 'pointer' }}><AppIcon variant={appIcon} size={28} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 15, marginBottom: 3 }}>{!data.workspaceName || data.workspaceName === 'Marg' ? <Wordmark size={14} /> : data.workspaceName}</div><div style={{ fontSize: 11.5, color: sync.status === 'synket' ? 'var(--green-fg)' : 'var(--muted)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>● {data.server.replace(/^https?:\/\//, '')} · {sync.auth.token ? sync.status : 'lokal'}</div></div>{sync.auth.token && <PersonAvatar email={sync.auth.email} size={28} bg="var(--s1)" style={{ marginLeft: 'auto' }} />}</div>
+        <div onClick={() => setSettings(true)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 10px', cursor: 'pointer' }}><AppIcon variant={appIcon} size={28} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 15, marginBottom: 3 }}>{!data.workspaceName || data.workspaceName === 'Marg' ? <Wordmark size={14} /> : data.workspaceName}</div><div style={{ fontSize: 11.5, color: sync.status === 'synket' ? 'var(--green-fg)' : 'var(--muted)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>● {shortServer(data.server) || 'ingen server'} · {sync.auth.token ? sync.status : 'lokal'}</div></div>{sync.auth.token && <PersonAvatar email={sync.auth.email} size={28} bg="var(--s1)" style={{ marginLeft: 'auto' }} />}</div>
         <div style={{ flex: 1, overflow: 'auto' }}>
           {nav('search', 'Søk', <Icon.search size={16} />, null, <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--faint)' }}>{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</span>)}
           {nav('ai', 'Assistent', <Icon.chat size={16} />, () => setAi(true))}
