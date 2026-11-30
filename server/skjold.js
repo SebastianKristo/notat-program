@@ -46,7 +46,8 @@ export function dbMembers(db, hash) {
       let created = 0, linked = 0;
       for (const m of list) {
         const email = String(m.email || '').toLowerCase().trim(); if (!email) continue;
-        const u = (await db.query('SELECT id FROM users WHERE email=$1', [email])).rows[0];
+        // Finn brukeren først på skjold_sub, så på e-post.
+        const u = (m.sub && (await db.query('SELECT id FROM users WHERE skjold_sub=$1', [String(m.sub)])).rows[0]) || (await db.query('SELECT id FROM users WHERE email=$1', [email])).rows[0];
         // Eieren av koblingen blir administrator. Andre beholder rollen de har.
         if (u) { await db.query(`UPDATE users SET name=coalesce($2, name), picture=$3, skjold_sub=coalesce($4, skjold_sub)${m.role === 'owner' ? ", role='admin'" : ''} WHERE id=$1`, [u.id, m.name || null, m.picture || null, m.sub || null]); linked++; }
         else {

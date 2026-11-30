@@ -1,13 +1,44 @@
 import React, { useEffect, useState } from 'react';
 import { importMarkdownFiles, filesFromZip, makeZip, pageToMd, download, printPages } from './io.js';
-import { uploadFile, pickFile, fileUrl } from './api.js';
-import { Avatar } from './Avatar.jsx';
+import { uploadFile, pickFile, fileUrl, openExternal } from './api.js';
+import { Avatar, loadMe, loadPeople } from './Avatar.jsx';
+import { SkjoldRing } from './Auth.jsx';
 import { SkjoldCloud } from './SkjoldCloud.jsx';
 
 const fmt = d => d ? new Date(d).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
 const agentName = a => !a ? 'Ukjent enhet' : /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Electron/.test(a) ? 'Skjold Notat for Mac' : /Macintosh/.test(a) ? 'Mac (nettleser)' : /Windows/.test(a) ? 'Windows' : /curl/.test(a) ? 'Skript' : 'Nettleser';
 
 // Små komponenter med egen tilstand (hver innstillingsside)
+// «Koble til Skjold-konto» under Min konto: legger Skjold til en lokal konto.
+// Vises bare når kontoen ikke har Skjold og serveren har «Logg inn med Skjold».
+export function LinkSkjold({ ctx, me }) {
+  const { api, Row, Group, btn, toast, base } = ctx;
+  const [on, setOn] = useState(false), [busy, setBusy] = useState(false);
+  useEffect(() => { api('/api/sso/config').then(c => setOn(!!c.skjold)).catch(() => setOn(false)); }, []);
+  if (!on || me.skjold || !me.id) return null;
+  const link = async () => {
+    setBusy(true);
+    try {
+      const { state, start } = await api('/api/auth/skjold/link', { method: 'POST' });
+      await openExternal(base + start);
+      toast('Fullfør koblingen i vinduet som åpnet seg');
+      for (let i = 0; i < 120; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        const r = await fetch(`${base}/api/sso/poll?state=${state}`).catch(() => null); if (!r) continue;
+        if (r.status === 202) continue;
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 200 && j.linked) { await loadMe(true); loadPeople(true); toast('Skjold-kontoen er koblet til'); }
+        else toast(j.error || 'Koblingen feilet');
+        return;
+      }
+    } catch (e) { toast(e.message); } finally { setBusy(false); }
+  };
+  return <Group title="Skjold">
+    <Row label="Koble til Skjold-konto" desc="Bruk samme navn og profilbilde som i de andre Skjold-tjenestene, og logg inn med Skjold neste gang.">
+      <button style={{ ...btn(), display: 'flex', alignItems: 'center', gap: 8 }} disabled={busy} onClick={link}><SkjoldRing size={16} />Koble til</button></Row>
+  </Group>;
+}
+
 // Passord, tofaktor og enheter for den som er logget inn (vises under Min konto).
 export function Security({ ctx }) {
   const { api, Row, Group, btn, field, mono, toast } = ctx;
@@ -68,7 +99,7 @@ function People({ ctx }) {
   const signup = v('allow_signup') === 'true' ? 'open' : v('allow_guests') === 'true' ? 'guests' : 'closed';
   return <>
     <Group title="Medlemmer">
-      {!users ? <div style={{ color: 'var(--muted)' }}>Henter …</div> : users.map(u => <Row key={u.id} label={<span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar src={u.picture} name={u.name} email={u.email} size={30} bg="var(--s1)" /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.name || u.email}{u.me && <span style={{ color: 'var(--muted)', fontWeight: 400 }}> (deg)</span>}</span></span>} desc={`${u.name ? u.email + ' · ' : ''}${ROLE[u.role]}${u.skjold ? ' · Skjold' : ''}${u.totp_enabled ? ' · tofaktor' : ''} · sist aktiv ${fmt(u.last_seen)}`}>
+      {!users ? <div style={{ color: 'var(--muted)' }}>Henter …</div> : users.map(u => <Row key={u.id} label={<span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar src={u.picture} name={u.name} email={u.email} size={30} bg="var(--s1)" ring={!!u.skjold} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.name || u.email}{u.me && <span style={{ color: 'var(--muted)', fontWeight: 400 }}> (deg)</span>}</span></span>} desc={`${u.name ? u.email + ' · ' : ''}${ROLE[u.role]}${u.skjold ? ' · Skjold' : ''}${u.totp_enabled ? ' · tofaktor' : ''} · sist aktiv ${fmt(u.last_seen)}`}>
         {admin && !u.me && <>
           {roleSelect(u.role, role => api(`/api/users/${u.id}`, { method: 'POST', body: JSON.stringify({ role }) }).then(load).catch(e => toast(e.message)))}
           <button style={btn('var(--red-bg)', 'var(--red-fg)')} onClick={() => confirm(`Fjerne ${u.email}? Kontoen og sidene deres slettes.`) && api(`/api/users/${u.id}`, { method: 'POST', body: JSON.stringify({ remove: true }) }).then(load)}>Fjern</button></>}
