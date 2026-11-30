@@ -119,7 +119,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
   const sections = [
     { id: 'konto', group: 'Konto', label: 'Min konto', icon: '👤', words: 'logg inn ut server adresse synk', render: () => <>
       <Group title="Server">
-        <Row label="Serveradresse" desc="Skjold Notat-serveren din, f.eks. http://192.168.1.50 eller https://notes.kristo.no">
+        <Row label="Serveradresse" desc="Skjold Notat-serveren din, f.eks. http://192.168.1.20:8081 eller https://notat.eksempel.no">
           <input value={data.server} onChange={e => setData(d => ({ ...d, server: e.target.value }))} style={{ ...field, ...mono, maxWidth: 280 }} /></Row>
       </Group>
       {loggedIn ? <Group title="Konto">
