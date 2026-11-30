@@ -21,12 +21,20 @@ export function rensAdresse(v) {
   } catch { return ''; }
 }
 
-export const driveAdresse = () => rensAdresse(les(KEY));
+// Standard: Drive ved siden av appen (notat.eksempel.no → drive.eksempel.no, notat-hytta.… → drive-hytta.…), slik Skjold
+// Cloud gir tjenestene navn. Da trenger ingen å skrive inn Drive-adressen. Gir '' når appen ikke kjører på en slik adresse.
+export function standardDrive(host = (typeof location !== 'undefined' ? location.hostname : ''), proto = (typeof location !== 'undefined' ? location.protocol : '')) {
+  if (proto !== 'https:' || !/^notat(?=[.-])/.test(host)) return '';
+  return 'https://' + host.replace(/^notat/, 'drive');
+}
+
+export const driveAdresse = () => rensAdresse(les(KEY)) || standardDrive();
 export const huskDrive = v => skriv(KEY, rensAdresse(v));
 
 // Har brukeren sagt ja til denne Drive-adressen før? (Hindrer at en lenke sender deg til en fremmed side.)
 export function godkjentDrive(drive) {
   const d = rensAdresse(drive); if (!d) return false;
+  if (d === standardDrive()) return true;   // Drive ved siden av appen er alltid godkjent
   try { return JSON.parse(les(OK_KEY) || '[]').includes(d); } catch { return false; }
 }
 export function godkjennDrive(drive) {
