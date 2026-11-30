@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AppIcon, APP_ICONS } from './appicons.jsx';
 import { Icon } from './icons.jsx';
-import { moreSections, Security, Offline, Whisper } from './SettingsMore.jsx';
-import { Avatar, usePeople } from './Avatar.jsx';
+import { moreSections, Security, Offline, Whisper, LinkSkjold } from './SettingsMore.jsx';
+import { Avatar, usePeople, useMe } from './Avatar.jsx';
 import { SetIcon } from './settingsIcons.jsx';
 import { isNativeApp, shortServer } from './server.js';
 
@@ -46,7 +46,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
   const [tab, setTab] = useState(initialTab || (wide ? 'konto' : null));
   const native = isNativeApp();
   const [pagePick, setPagePick] = useState(null);
-  const people = usePeople(), me = people[(sync.auth.email || '').toLowerCase()] || {};
+  const people = usePeople(), mine = useMe(), me = { ...(people[(sync.auth.email || '').toLowerCase()] || {}), ...mine };   // /api/me går foran personlisten
   const [query, setQuery] = useState('');
   const [s, setS] = useState(null);          // serverinnstillinger
   const [edit, setEdit] = useState({});      // ulagrede endringer
@@ -114,7 +114,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
   const sections = [
     { id: 'konto', words: 'konto profil logg ut passord tofaktor 2fa totp enheter server adresse synk', render: () => <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '4px 0 26px', flexWrap: 'wrap' }}>
-        <Avatar src={me.picture} name={me.name} email={sync.auth.email} size={64} bg="var(--bg)" />
+        <Avatar src={me.picture} name={me.name} email={sync.auth.email} size={64} bg="var(--bg)" ring={!!me.ring} />
         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.name || sync.auth.email}</div>
           {me.name && <div style={{ fontSize: 14, color: 'var(--muted)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sync.auth.email}</div>}
@@ -122,6 +122,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
         </div>
         <button onClick={sync.logout} style={{ ...btn(), display: 'flex', alignItems: 'center', gap: 8 }}><SetIcon name="utlogging" size={16} />Logg ut</button>
       </div>
+      {loggedIn && <LinkSkjold ctx={ctx} me={me} />}
       {loggedIn && <Security ctx={ctx} />}
       <Group title="Server">
         <Row label={<span style={{ ...mono, fontSize: 14 }}>{shortServer(data.server)}</span>} desc={native ? 'Serveren denne appen er koblet til. For å bytte, logg ut og skriv inn en ny adresse.' : 'Appen bruker serveren den er åpnet fra.'}>
@@ -246,7 +247,7 @@ export default function SettingsView({ wide, data, setData, sync, appIcon, setAp
 
   const nav = <div style={{ display: 'flex', flexDirection: 'column' }}>
     <div onClick={() => setTab('konto')} className="press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px', margin: '0 0 12px', borderRadius: 10, cursor: 'pointer' }}>
-      <Avatar src={me.picture} name={me.name} email={sync.auth.email} size={38} bg={wide ? 'var(--s1)' : 'var(--bg)'} />
+      <Avatar src={me.picture} name={me.name} email={sync.auth.email} size={38} bg={wide ? 'var(--s1)' : 'var(--bg)'} ring={!!me.ring} />
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.name || sync.auth.email}</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me.name ? sync.auth.email : shortServer(data.server)}</div>

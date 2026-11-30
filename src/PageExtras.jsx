@@ -36,7 +36,7 @@ function Invite({ pageId, toast }) {
       <select value={role} onChange={e => setRole(e.target.value)} style={{ ...field, width: 'auto' }}><option value="edit">Kan redigere</option><option value="read">Kan lese</option></select>
       <button style={btn('var(--text)', 'var(--bg)')} onClick={() => post('/api/shares', { pageId, email, role }).then(() => { setEmail(''); load(); toast('Delt'); }).catch(e => toast(e.message))}>Inviter</button></div>
     {(list || []).map(m => <div key={m.member_id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: 14 }}>
-      <Avatar src={m.picture} name={m.name} email={m.email} size={26} bg="var(--s1)" /><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name ? `${m.name} · ${m.email}` : m.email}</span><span style={{ color: 'var(--muted)' }}>{m.role === 'read' ? 'Kan lese' : 'Kan redigere'}</span>
+      <PersonAvatar src={m.picture} name={m.name} email={m.email} size={26} bg="var(--s1)" /><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name ? `${m.name} · ${m.email}` : m.email}</span><span style={{ color: 'var(--muted)' }}>{m.role === 'read' ? 'Kan lese' : 'Kan redigere'}</span>
       <span onClick={() => post('/api/shares/remove', { pageId, memberId: m.member_id }).then(load)} style={{ cursor: 'pointer', color: 'var(--faint)' }}>×</span></div>)}
   </div>;
 }

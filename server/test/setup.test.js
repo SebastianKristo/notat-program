@@ -13,6 +13,7 @@ function fakeDb(users = []) {
       if (sql === 'SELECT count(*)::int n FROM users') return { rows: [{ n: users.length }] };
       if (sql === "SELECT count(*)::int n FROM users WHERE role='admin'") return { rows: [{ n: users.filter(u => u.role === 'admin').length }] };
       if (sql === 'SELECT role FROM users WHERE id=$1') return { rows: users.filter(u => u.id === p[0]) };
+      if (sql === 'SELECT id FROM users WHERE skjold_sub=$1') return { rows: users.filter(u => u.skjold_sub === p[0]) };
       if (sql === 'SELECT id FROM users WHERE email=$1') return { rows: users.filter(u => u.email === p[0]) };
       if (sql.startsWith("UPDATE users SET role='admin' WHERE id=(SELECT min(id)")) {
         if (users.length && !users.some(u => u.role === 'admin')) users[0].role = 'admin';
@@ -31,6 +32,7 @@ function fakeDb(users = []) {
       }
       if (sql.startsWith('UPDATE users SET name=coalesce')) {
         const u = users.find(x => x.id === p[0]); if (sql.includes("role='admin'")) u.role = 'admin';
+        Object.assign(u, { name: p[1] ?? u.name, picture: p[2], skjold_sub: p[3] ?? u.skjold_sub });
         return { rows: [] };
       }
       if (sql.startsWith('INSERT INTO sessions')) { sessions.push(p); return { rows: [] }; }
@@ -117,4 +119,12 @@ test('eier som alt var medlem blir administrator ved neste synk', async () => {
 
 test('setup-rutene er offentlige', () => {
   assert.deepEqual(make().s.publicKeys.sort(), ['GET /api/setup', 'POST /api/setup/admin']);
+});
+
+test('medlemssynk finner brukeren på skjold_sub før e-post, og oppdaterer navn og bilde', async () => {
+  const db = fakeDb([{ id: 1, email: 'gammel@eksempel.no', role: 'member', skjold_sub: 'u9', name: 'Gammelt navn' }]);
+  const r = await dbMembers(db, pw => 'h:' + pw).sync([{ sub: 'u9', email: 'ny-epost@eksempel.no', name: 'Nytt navn', picture: 'https://hjem.eksempel.no/oauth/bilde/u9?v=2' }]);
+  assert.deepEqual(r, { created: 0, linked: 1 });
+  assert.equal(db.users.length, 1, 'ingen ny konto');
+  assert.deepEqual([db.users[0].name, db.users[0].picture], ['Nytt navn', 'https://hjem.eksempel.no/oauth/bilde/u9?v=2']);
 });
