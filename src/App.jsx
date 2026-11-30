@@ -13,6 +13,7 @@ import { AppIcon } from './appicons.jsx';
 import { applyNativeIcon } from './nativeIcon.js';
 import { PersonAvatar, loadPeople } from './Avatar.jsx';
 import { startServer, shortServer } from './server.js';
+import AuthGate from './Auth.jsx';
 
 const KEY = 'marg:v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -106,6 +107,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const tt = useRef(); const msgRef = useRef();
   const sync = useSync(data, setData);
+  useEffect(() => { if (!sync.auth.token) { setSettings(false); setSettingsTab(null); } }, [sync.auth.token]);   // lukk innstillingene ved utlogging
   configureApi(data.server, sync.authHeader);
   useEffect(() => { loadPeople(true); }, [sync.auth.token, data.server]);   // navn og profilbilder for personene på serveren
   useEffect(() => {
@@ -676,6 +678,12 @@ export default function App() {
   const content = screen === 'page' ? PageView() : screen === 'db' ? DbView() : screen === 'cal' ? Cal() : screen === 'inbox' ? Inbox() : screen === 'trash' ? Trash() : screen === 'search' ? Search : Home();
 
   // ---------- wide (iPad / Mac) ----------
+  // Uten innlogging: velkomst eller innlogging i stedet for appen.
+  if (!sync.auth.token) return <>
+    <AuthGate data={data} setData={setData} sync={sync} toast={showToast} />
+    {toast && <div style={{ ...toastSt(30), position: 'fixed', zIndex: 60 }}>{toast}</div>}
+  </>;
+
   if (wide) {
     const nav = (k, label, ic, f, extra) => <div className="press" onClick={f || (() => { setScreen(k); setMenu(false); })} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30, padding: '0 12px', margin: '0 6px', borderRadius: 6, cursor: 'pointer', fontSize: 14, color: screen === k ? 'var(--text)' : 'var(--text3)', background: screen === k ? 'var(--s3)' : 'transparent' }}><span style={{ width: 17, display: 'grid', placeItems: 'center' }}>{ic}</span>{label}{extra}</div>;
     const tabLabel = t => t.screen === 'page' || t.screen === 'db' ? (pages[t.pageId]?.title || 'Uten tittel') : { home: 'Hjem', cal: 'Kalender', inbox: 'Innboks', search: 'Søk', trash: 'Papirkurv' }[t.screen];
