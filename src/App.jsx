@@ -972,7 +972,7 @@ export default function App() {
       ['Kopier tekst', () => { navigator.clipboard?.writeText((p.title || '') + '\n\n' + pageText(p)); showToast('Kopiert'); }],
       ...(id.startsWith('s:') ? [] : [['Legg i Drive', () => leggIDrive(id)], ...(driveAdresse() ? [['Bytt Drive-adresse …', () => leggIDrive(id, true)]] : [])]),
       ['Send som e-post', () => { location.href = `mailto:?subject=${encodeURIComponent(p.title || 'Notat')}&body=${encodeURIComponent(pageText(p).slice(0, 1800))}`; }],
-      ['Eksporter som PDF', () => printPages([p], fileUrl) || showToast('Tillat popup-vinduer for å skrive ut')],
+      ['Eksporter som PDF', () => printPages([p], fileUrl, pages) || showToast('Tillat popup-vinduer for å skrive ut')],
       ['Lagre som mal', () => saveTemplate(id)],
       ['Spør AI om siden', () => { open(id); setAi(true); }],
       ...(p.db || p.shared ? [] : [['Flytt til papirkurven', () => deletePage(id)]])
@@ -1017,7 +1017,7 @@ export default function App() {
       ['Lagre som mal', '▤', () => saveTemplate(id)],
       ['Importer', <Icon.download size={16} />, () => { setSettingsTab('import'); setSettings(true); }],
       ['Eksporter som Markdown', '⇩', () => download((p.title || 'side').replace(/[\\/:*?"<>|]+/g, '-') + '.md', pageToMd(p, pages))],
-      ['Eksporter som PDF', '⇩', () => printPages([p], fileUrl) || showToast('Tillat popup-vinduer for å skrive ut')],
+      ['Eksporter som PDF', '⇩', () => printPages([p], fileUrl, pages) || showToast('Tillat popup-vinduer for å skrive ut')],
       ['Send som e-post', '✉', () => { location.href = `mailto:?subject=${encodeURIComponent(p.title || 'Notat')}&body=${encodeURIComponent(pageText(p).slice(0, 1800))}`; }],
       ...(shared ? [] : [['Legg i Skjold Drive', '⇪', () => leggIDrive(id)]]),
       ...(!p.parent || shared ? [] : [['Flytt til toppnivå', '⤒', () => setParent(id, null)]])
