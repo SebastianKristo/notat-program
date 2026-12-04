@@ -55,8 +55,8 @@ jobs:
         run: npx capacitor-assets generate --ios --iconBackgroundColor '#0b0b0c'
       - name: Alternative app icons
         run: python3 scripts/native-icons.py ios
-      - name: App settings (Norwegian, skjoldnotat://, iPad, http to own server)
-        run: python3 scripts/native-app.py ios
+      - name: App settings (Norwegian, skjoldnotat://, iPad, http to own server, iOS 15)
+        run: python3 scripts/native-app.py ios && npx cap sync ios
       - name: Build unsigned IPA (iPhone + iPad)
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
