@@ -9,7 +9,7 @@ name: Docker-image
 on:
   push:
     branches: ['claude/great-heisenberg-06gg9m', 'main']
-    paths: ['server/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'vite.config.js', '.github/workflows/docker.yml']
+    paths: ['server/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'native/**', 'vite.config.js', '.github/workflows/docker.yml']
   workflow_dispatch:
 
 permissions:
