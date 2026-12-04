@@ -43,3 +43,8 @@ test('KaTeX-filer serveres bare fra dist', () => {
   assert.equal(katexAsset('../package.json'), null);
   assert.equal(katexAsset('fonts/../../package.json'), null);
 });
+
+test('id-lenker får sidens navn på en publisert side', () => {
+  const h = pageHtml({ title: 'T', blocks: [{ type: 'p', text: 'Se [[#k1]], [[#k1|her]] og [[#borte]]' }] }, { title: 'T', pages: { k1: { title: 'Karnaugh' }, borte: { title: 'X', trashed: 1 } } });
+  assert.match(h, /<p>Se Karnaugh, her og Slettet side<\/p>/);
+});

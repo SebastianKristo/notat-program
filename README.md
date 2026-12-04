@@ -22,6 +22,8 @@ GitHub Actions (`.github/workflows/release.yml`) bygger APK, IPA og DMG på hver
   Galleri, Tidslinje, Diagram og Skjema, med filter, sortering, gruppering og søk. En database kan ligge inne i en
   side, eller vises som en lenket visning (`/` → «Lenket visning av database»). Gamle databaser flyttes over automatisk.
 - **Lenker:** skriv `[[` og navnet på en side. Nederst på hver side står «Lenket fra» og «Nevnt uten lenke».
+  Lenkene lagres med side-id (`[[#id]]`), så de følger med når siden får nytt navn. Gamle `[[Navn]]`-lenker gjøres
+  om når navnet passer én side. Lenker til slettede sider vises gjennomstreket, med «Gjenopprett siden» og «Fjern lenken».
 - **Sidekart** (`src/Graph.jsx`): et kart over hvordan sidene lenker til hverandre.
 - **⌘K / Ctrl K** (`src/Palette.jsx`): søk med filtre, forhåndsvisning og «Spør KI».
 - **Blokker:** `/`-meny med søk og grupper, ⋮⋮-håndtak (Gjør om til, Farge, Kopier lenke, Dupliser, Flytt til, Slett,

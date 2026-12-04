@@ -6,7 +6,7 @@ import { configureApi, api, fileUrl, uploadFile, pickFile } from './api.js';
 import { printPages, pageToMd } from './io.js';
 import { ShareModal, HistoryModal, AnalyticsModal, CoverPicker, coverCss, Comments, MeetingModal, SidePeek, Modal } from './PageExtras.jsx';
 import Database, { AutomationsModal, RowProps, PickDb, Pop, newSchema, newView, migrateDatabases, dbRows, schemaOf, statusProp, dateProp, OPT_COLORS } from './Database.jsx';
-import { titleIndex, linkHtml, backlinks } from './links.js';
+import { titleIndex, uniqueIndex, linkHtml, backlinks, linkingBlock, migrateLinks, toTitles, fromEdit, linkText, unlinkPage } from './links.js';
 import { parseMath, hasMath, replaceMath, richHtml, renderTex, katexReady, whenKatex } from './math.js';
 import { segments, moveBlock as moveIn, normalize, resize, emptyColumns } from './columns.js';
 import Graph from './Graph.jsx';
@@ -29,14 +29,15 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null;
 const withIds = d => { Object.values(d.pages).forEach(p => (p.blocks || []).forEach(b => { if (!b.id) b.id = uid(); })); return d; };
 const seedInbox = () => INBOX.map((n, i) => ({ ...n, key: 'seed' + i, read: !n.unread }));
 // Fyller inn felt som er lagt til i nyere versjoner
-const migrate = d => migrateDatabases({
+const migrate = d => migrateLinksIn(migrateDatabases({
   ...d,
   rows: (d.rows || []).map(r => r.d !== undefined ? r : { ...r, d: toIso(r.dato) }),
   automations: d.automations || seedAutomations(),
   inbox: d.inbox || seedInbox(),
   templates: d.templates || []
-});
-const fresh = () => seedSchool(migrate({ pages: seedPages(), rows: seedRows(), recent: seedRecent, priv: seedPrivate }));
+}));
+const migrateLinksIn = d => ({ ...d, pages: migrateLinks(d.pages || {}) });
+const fresh = () => migrateLinksIn(seedSchool(migrate({ pages: seedPages(), rows: seedRows(), recent: seedRecent, priv: seedPrivate })));
 const initial = () => { const saved = load(); const d = withIds(saved ? migrate(saved) : fresh()); return { ...d, server: startServer(d.server) }; };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const glass = { background: 'var(--glass)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.4)' };
@@ -63,26 +64,26 @@ function PageIcon({ icon, size = 23 }) {
 
 const caretEnd = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
 // Redigerbar tekst. Uten fokus vises [[lenker]] som klikkbare lenker (linkify); med fokus redigeres råteksten.
-function Editable({ text, onChange, style, placeholder, onKeyDown, autoFocus, readOnly, linkify, onLink, onTyped, onMath }) {
+function Editable({ text, onChange, style, placeholder, onKeyDown, autoFocus, readOnly, linkify, onLink, onTyped, onMath, view, unview }) {
   const ref = useRef(null), focused = useRef(false), [, repaint] = useState(0);
-  const raw = text || '';
-  const rich = (linkify && raw.includes('[[')) || (onMath && raw.includes('$') && hasMath(raw));
+  const stored = text || '', raw = view ? view(stored) : stored; // raw: teksten slik den redigeres ([[Tittel]])
+  const rich = (linkify && stored.includes('[[')) || (onMath && stored.includes('$') && hasMath(stored));
   useEffect(() => { if (rich && !katexReady() && raw.includes('$')) return whenKatex(() => repaint(x => x + 1)); }, [rich, raw]);
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    if (rich && !focused.current) { const h = richHtml(raw, linkify); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } return; }
+    if (rich && !focused.current) { const h = richHtml(stored, linkify); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } return; }
     if (el.dataset.h) { delete el.dataset.h; el.innerText = raw; } else if (el.innerText !== raw) el.innerText = raw;
   });
   useEffect(() => { if (autoFocus && ref.current) { ref.current.focus(); caretEnd(ref.current); } }, [autoFocus]);
   return <div ref={ref} className="editable" contentEditable={!readOnly} suppressContentEditableWarning data-ph={placeholder}
     style={{ outline: 'none', minWidth: 0, flex: 1, ...style }}
     onMouseDown={e => {
-      const a = e.target.closest?.('a.wikilink'); if (a && (!focused.current || e.metaKey || e.ctrlKey)) { e.preventDefault(); onLink?.(a.dataset.link); return; }
-      const m = e.target.closest?.('[data-ms]'); if (m && onMath && !readOnly) { e.preventDefault(); onMath({ start: +m.dataset.ms, end: +m.dataset.me, display: m.dataset.md === '1', tex: parseMath(raw.slice(+m.dataset.ms, +m.dataset.me))[0]?.v ?? '', at: m.getBoundingClientRect() }); }
+      const a = e.target.closest?.('a.wikilink'); if (a && (!focused.current || e.metaKey || e.ctrlKey)) { e.preventDefault(); onLink?.(a.dataset.link, a.getBoundingClientRect()); return; }
+      const m = e.target.closest?.('[data-ms]'); if (m && onMath && !readOnly) { e.preventDefault(); onMath({ start: +m.dataset.ms, end: +m.dataset.me, display: m.dataset.md === '1', tex: parseMath(stored.slice(+m.dataset.ms, +m.dataset.me))[0]?.v ?? '', at: m.getBoundingClientRect() }); }
     }}
     onFocus={() => { focused.current = true; const el = ref.current; if (el?.dataset.h) { delete el.dataset.h; el.innerText = raw; caretEnd(el); } }}
     onBlur={() => { focused.current = false; repaint(x => x + 1); }}
-    onInput={e => { const el = e.currentTarget; onChange(el.innerText);
+    onInput={e => { const el = e.currentTarget; onChange(unview ? unview(el.innerText, stored) : el.innerText);
       if (onTyped) { const s = window.getSelection(); if (s.rangeCount) { const r = s.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(s.focusNode, s.focusOffset); onTyped(r.toString(), el); } } }}
     onKeyDown={onKeyDown} />;
 }
@@ -211,6 +212,7 @@ export default function App() {
   const [blockMenu, setBlockMenu] = useState(null); // { i, at }
   const [bmSub, setBmSub] = useState(null), [bmQ, setBmQ] = useState('');
   const [dragB, setDragB] = useState({});          // { from, over, where } når en blokk dras
+  const [deadLink, setDeadLink] = useState(null); // { id, i, field, at } for en lenke til en slettet side
   const [mathEd, setMathEd] = useState(null);      // { i, start, end, display, tex, at, block }
   const [commentQuote, setCommentQuote] = useState('');
   const [palette, setPalette] = useState(false);
@@ -532,15 +534,18 @@ export default function App() {
       setExp(e => ({ ...e, [pageId]: true })); open(id); }
   };
   // ---------- [[Lenker]] ----------
-  const idx = titleIndex(pages);
-  const linkify = t => linkHtml(t, idx);
+  const idx = titleIndex(pages), uniq = uniqueIndex(pages);
+  const linkify = t => linkHtml(t, idx, pages);
+  const view = t => toTitles(t, pages), unview = (t, stored) => fromEdit(t, stored, pages, uniq);
   const createPage = (title, parent = null) => { const id = 'p' + uid(); setData(d => ({ ...d, pages: { ...d.pages, [id]: { icon: 'doc', title, props: [], blocks: [{ id: uid(), type: 'p', text: '' }], parent, t: Date.now() } }, priv: parent ? d.priv : [id, ...d.priv] })); return id; };
-  const onLink = title => { const id = idx.get(String(title).trim().toLowerCase()); if (id) return open(id); const nid = createPage(title); openSoon(nid); showToast(`Ny side «${title}»`); };
+  const onLink = (target, at, i, field = 'text') => { const t = String(target).trim();
+    if (t.startsWith('#')) { const id = t.slice(1); if (alive(id)) return open(id); setDeadLink({ id, i, field, at }); return; }
+    const id = idx.get(t.toLowerCase()); if (id) return open(id); const nid = createPage(t); openSoon(nid); showToast(`Ny side «${t}»`); };
   const focusBlockEnd = bid => setTimeout(() => { const el = document.querySelector(`[data-bid="${bid}"] .editable`); if (el) { el.focus(); caretEnd(el); } }, 30);
   const linkCands = q => { const ql = q.trim().toLowerCase(); return Object.entries(pages).filter(([id, p]) => id !== pageId && !p.trashed && p.title && (!ql || p.title.toLowerCase().includes(ql))).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 8); };
-  const pickLink = (i, title) => {
-    const b = page.blocks[i], q = linkQ?.q ?? '', t = b.text || '', k = t.lastIndexOf('[[' + q);
-    const nt = k < 0 ? t + `[[${title}]]` : t.slice(0, k) + `[[${title}]]` + t.slice(k + 2 + q.length);
+  const pickLink = (i, title, pid) => {
+    const b = page.blocks[i], q = linkQ?.q ?? '', t = b.text || '', k = t.lastIndexOf('[[' + q), lk = pid ? `[[#${pid}]]` : `[[${title}]]`;
+    const nt = k < 0 ? t + lk : t.slice(0, k) + lk + t.slice(k + 2 + q.length);
     updBlock(i, { text: nt }); setLinkQ(null); focusBlockEnd(b.id);
   };
   const MD = { '$$': 'math', '# ': 'h', '## ': 'h2', '### ': 'h3', '- ': 'li', '* ': 'li', '1. ': 'ol', '[] ': 'todo', '> ': 'quote', '```': 'code', '---': 'divider' };
@@ -553,9 +558,9 @@ export default function App() {
   const LinkMenu = i => { const list = linkCands(linkQ.q);
     return <div contentEditable={false} onMouseDown={e => e.preventDefault()} style={{ position: 'absolute', left: 0, top: '100%', zIndex: 16, width: 320, ...menuSt, padding: 6 }}>
       <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, padding: '4px 8px' }}>Lenk til en side</div>
-      {list.map(([id, p], j) => <div key={id} onClick={() => pickLink(i, p.title)} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '6px 8px', borderRadius: 7, cursor: 'pointer', fontSize: 14, background: linkQ.sel === j ? 'var(--s4)' : 'transparent' }}>
+      {list.map(([id, p], j) => <div key={id} onClick={() => pickLink(i, p.title, id)} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '6px 8px', borderRadius: 7, cursor: 'pointer', fontSize: 14, background: linkQ.sel === j ? 'var(--s4)' : 'transparent' }}>
         <PageIcon icon={p.icon} size={15} /><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>{p.rowOf && <span style={{ fontSize: 12, color: 'var(--faint)' }}>{pages[p.rowOf]?.title}</span>}</div>)}
-      {linkQ.q.trim() && !idx.has(linkQ.q.trim().toLowerCase()) && <div onClick={() => { createPage(linkQ.q.trim()); pickLink(i, linkQ.q.trim()); }} style={{ padding: '6px 8px', borderRadius: 7, cursor: 'pointer', fontSize: 14, color: 'var(--accent-fg)', background: linkQ.sel === list.length ? 'var(--s4)' : 'transparent' }}>＋ Ny side «{linkQ.q.trim()}»</div>}
+      {linkQ.q.trim() && !idx.has(linkQ.q.trim().toLowerCase()) && <div onClick={() => { const nid = createPage(linkQ.q.trim()); pickLink(i, linkQ.q.trim(), nid); }} style={{ padding: '6px 8px', borderRadius: 7, cursor: 'pointer', fontSize: 14, color: 'var(--accent-fg)', background: linkQ.sel === list.length ? 'var(--s4)' : 'transparent' }}>＋ Ny side «{linkQ.q.trim()}»</div>}
       {!list.length && !linkQ.q.trim() && <div style={{ fontSize: 13, color: 'var(--muted)', padding: 8 }}>Skriv for å søke</div>}
     </div>; };
 
@@ -564,13 +569,13 @@ export default function App() {
     if (linkQ?.i === i) {
       const n = linkCands(linkQ.q).length + (linkQ.q.trim() && !idx.has(linkQ.q.trim().toLowerCase()) ? 1 : 0);
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setLinkQ(l => ({ ...l, sel: (l.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % Math.max(1, n) })); return; }
-      if (e.key === 'Enter' && n) { e.preventDefault(); const list = linkCands(linkQ.q); if (linkQ.sel < list.length) pickLink(i, list[linkQ.sel][1].title); else { createPage(linkQ.q.trim()); pickLink(i, linkQ.q.trim()); } return; }
+      if (e.key === 'Enter' && n) { e.preventDefault(); const list = linkCands(linkQ.q); if (linkQ.sel < list.length) pickLink(i, list[linkQ.sel][1].title, list[linkQ.sel][0]); else { const nid = createPage(linkQ.q.trim()); pickLink(i, linkQ.q.trim(), nid); } return; }
       if (e.key === 'Escape') { setLinkQ(null); return; }
     }
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'e' || e.key === 'E') && b.type !== 'math' && b.type !== 'code') { e.preventDefault();
-      const el = e.currentTarget, [a, z] = selOffsets(el), t = el.innerText; if (t !== (b.text || '')) updBlock(i, { text: t });
+      const el = e.currentTarget, [a, z] = selOffsets(el), t = el.innerText; if (t !== view(b.text || '')) updBlock(i, { text: unview(t, b.text) });
       const sel = window.getSelection(), rr = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
-      setMathEd({ i, start: a, end: z, display: false, tex: t.slice(a, z), at: rr && rr.width + rr.height ? rr : el.getBoundingClientRect(), fresh: true }); return; }
+      setMathEd({ i, start: a, end: z, display: false, tex: t.slice(a, z), at: rr && rr.width + rr.height ? rr : el.getBoundingClientRect(), fresh: true, edit: t }); return; }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); const h = e.currentTarget.closest('.blk')?.querySelector('.blk-handle'); setBlockMenu({ i, at: (h || e.currentTarget).getBoundingClientRect() }); return; }
     if (e.key === 'Enter' && (prefs.enterNewBlock ? !e.shiftKey : e.shiftKey) && !['math', 'code'].includes(b.type)) {
       e.preventDefault();
@@ -593,6 +598,7 @@ export default function App() {
   const saveMath = v => { const m = mathEd; setMathEd(null); if (!m) return; const b = page.blocks[m.i]; if (!b) return;
     if (m.block) { updBlock(m.i, { text: v.trim() }); return; }
     if (!v.trim() && m.fresh) { focusBlockEnd(b.id); return; }
+    if (m.edit != null) { updBlock(m.i, { text: unview(replaceMath(m.edit, m.start, m.end, v, m.display), b.text) }); return; }
     updBlock(m.i, { text: replaceMath(b.text || '', m.start, m.end, v, m.display) }); };
   const colResize = (sg, c) => e => { e.preventDefault(); const box = e.currentTarget.parentElement, W = box.getBoundingClientRect().width - (sg.cols.length - 1) * 46, x0 = e.clientX, base = page.blocks;
     box.classList.add('resizing');
@@ -604,7 +610,7 @@ export default function App() {
   const Block = ({ b, i }) => {
     const key = pageId + i, open_ = !!tog[key], fg = fgOf(b.color);
     const ed = (style, ph) => <Editable readOnly={locked} text={b.text} placeholder={ph} autoFocus={focus && focus === b.id} style={{ ...style, ...(fg ? { color: fg } : {}) }}
-      onChange={t => updBlock(i, { text: t })} onKeyDown={onBlockKey(i, b)} linkify={linkify} onLink={onLink} onTyped={onTyped(i)} onMath={m => setMathEd({ i, ...m })} />;
+      onChange={t => updBlock(i, { text: t })} onKeyDown={onBlockKey(i, b)} linkify={linkify} onLink={(l, at) => onLink(l, at, i)} onTyped={onTyped(i)} onMath={m => setMathEd({ i, ...m })} view={view} unview={unview} />;
     const bg = b.color?.startsWith('bg-') ? { background: C[b.color.slice(3)]?.bg, borderRadius: 5, padding: '0 6px', margin: '1px -6px' } : {};
     const dz = dragB.over === i && dragB.from !== i ? { above: 'inset 0 2px 0 var(--accent)', below: 'inset 0 -2px 0 var(--accent)', left: 'inset 3px 0 0 var(--accent)', right: 'inset -3px 0 0 var(--accent)' }[dragB.where] : undefined;
     const wrap = (c, st) => <div className="blk" data-bid={b.id} style={{ position: 'relative', ...st, ...bg, ...(dz ? { boxShadow: dz } : {}) }}
@@ -635,7 +641,7 @@ export default function App() {
       case 'toggle': return wrap(<div style={{ padding: '3px 0' }}>
         <div style={{ display: 'flex', gap: 10, fontSize: 17, lineHeight: 1.55 }}><span onClick={() => setTog(t => ({ ...t, [key]: !open_ }))} style={{ cursor: 'pointer', color: 'var(--muted2)', width: 14 }}>{open_ ? '▾' : '▸'}</span>{ed({ fontWeight: 500 }, 'Utvidbar liste')}</div>
         {open_ && <div style={{ padding: '4px 0 4px 24px', fontSize: 16.5, lineHeight: 1.55, color: 'var(--text3)', display: 'flex' }}>
-          <Editable text={b.body || ''} placeholder="Tomt innhold" onChange={t => updBlock(i, { body: t })} linkify={linkify} onLink={onLink} /></div>}</div>);
+          <Editable text={b.body || ''} placeholder="Tomt innhold" onChange={t => updBlock(i, { body: t })} linkify={linkify} onLink={(l, at) => onLink(l, at, i, 'body')} view={view} unview={unview} /></div>}</div>);
       case 'synced': { const src = (data.synced || {})[b.ref] ?? '';
         return wrap(<div style={{ boxShadow: 'inset 0 0 0 2px #e3b66555', borderRadius: 6, padding: '4px 8px', margin: '4px -8px', position: 'relative' }}>
           <span style={{ position: 'absolute', top: -9, right: 8, fontSize: 11, background: 'var(--bg)', color: 'var(--yellow-fg)', padding: '0 4px' }}>⟳ Synkronisert{(() => { const n = Object.values(data.pages).reduce((a, p) => a + (p.blocks || []).filter(x => x.type === 'synced' && x.ref === b.ref).length, 0); return n > 1 ? ` · ${n} steder` : ''; })()}</span>
@@ -760,7 +766,7 @@ export default function App() {
   const toDb = type => { newDatabase(null, type, pageId); go({ screen: 'db', pageId }); };
   const starters = [['Maler', <Icon.library size={15} />, () => setModal({ type: 'templates' })], ['Database', <Icon.db size={15} />, () => toDb('table')], ['Tavle', <span>▥</span>, () => toDb('board')],
     ['Skjema', <span>✎</span>, () => toDb('form')], ['KI-møtenotater', <Icon.mic size={15} />, () => setModal({ type: 'meeting' })], ['Spør KI', <span>✦</span>, () => setAi(true)], ['Importer', <Icon.download size={15} />, () => { setSettingsTab('import'); setSettings(true); }]];
-  const PageView = () => { const bl = backlinks(pages, pageId);
+  const PageView = () => { const bl = backlinks(pages, pageId, idx);
     return <div>
     {page.cover && <div style={{ position: 'relative', height: wide ? 220 : 160, background: coverCss(page.cover), backgroundSize: 'cover', backgroundPosition: 'center' }}>
       {!locked && <div className="cover-actions" style={{ position: 'absolute', right: 16, bottom: 12, display: 'flex', gap: 6 }}>
@@ -800,6 +806,10 @@ export default function App() {
       onDrop={e => { if (dragB.from == null) return; e.preventDefault(); dropBlock(dragB.from, { end: true }); setDragB({}); }}
       onClick={() => { const last = page.blocks[page.blocks.length - 1]; if (last && last.type === 'p' && !last.text && last.cg == null) setFocus(last.id + '-x') || setTimeout(() => setFocus(last.id), 0); else insertBlock(page.blocks.length, { id: uid(), type: 'p', text: '' }, true); }}
       style={{ minHeight: isEmpty ? 120 : 60, cursor: 'text', boxShadow: dragB.over === 'end' ? 'inset 0 2px 0 var(--accent)' : undefined }} />}
+    {deadLink && <Pop at={deadLink.at} onClose={() => setDeadLink(null)} width={240}>{(() => { const dp = data.pages[deadLink.id], row = (l, f, c) => <div className="press" onClick={() => { f(); setDeadLink(null); }} style={{ padding: '7px 8px', borderRadius: 6, cursor: 'pointer', fontSize: 14, color: c }}>{l}</div>;
+      return <><div style={{ fontSize: 12.5, color: 'var(--muted)', padding: '4px 8px 6px' }}>{dp ? `«${dp.title || 'Uten tittel'}» ligger i papirkurven` : 'Siden finnes ikke lenger'}</div>
+        {dp?.trashed && row('Gjenopprett siden', () => restorePage(deadLink.id))}
+        {row('Fjern lenken', () => { const b = page.blocks[deadLink.i]; if (b) updBlock(deadLink.i, { [deadLink.field]: unlinkPage(b[deadLink.field], deadLink.id, pages) }); }, 'var(--red-fg, #ec8c8c)')}</>; })()}</Pop>}
     {mathEd && <MathEdit key={mathEd.i + ':' + mathEd.start} tex={mathEd.tex} display={mathEd.display} at={mathEd.at} onSave={saveMath} onClose={() => { const b = page.blocks[mathEd.i]; setMathEd(null); if (b && !mathEd.block) focusBlockEnd(b.id); }} />}
     {isEmpty && <div style={{ marginTop: 20, fontFamily: 'var(--font)' }}>
       <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>Kom i gang med</div>
@@ -812,10 +822,10 @@ export default function App() {
     </div>}
     {(bl.linked.length > 0 || bl.mentions.length > 0) && <div style={{ marginTop: 22, borderTop: '1px solid var(--line2)', paddingTop: 12, fontFamily: 'var(--font)' }}>
       {bl.linked.length > 0 && <><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)', marginBottom: 4 }}>Lenket fra · {bl.linked.length}</div>
-        {bl.linked.map(id => { const p = pages[id], line = (p.blocks || []).find(b => (b.text || '').toLowerCase().includes('[[' + (page.title || '').toLowerCase()));
+        {bl.linked.map(id => { const p = pages[id], line = linkingBlock(p, pageId, idx);
           return <div key={id} className="press" onClick={() => open(id)} style={{ padding: '6px 4px', borderRadius: 6, cursor: 'pointer' }}>
             <div style={{ display: 'flex', gap: 9, alignItems: 'center', fontSize: 15, fontWeight: 500 }}><PageIcon icon={p.icon} size={16} />{p.title || 'Uten tittel'}</div>
-            {line && <div style={{ fontSize: 13, color: 'var(--muted)', marginLeft: 27, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{line.text.replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1')}</div>}</div>; })}</>}
+            {line && <div style={{ fontSize: 13, color: 'var(--muted)', marginLeft: 27, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{linkText(line.text, pages)}</div>}</div>; })}</>}
       {bl.mentions.length > 0 && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)', cursor: 'pointer' }}>Nevnt uten lenke · {bl.mentions.length}</summary>
         {bl.mentions.map(id => <div key={id} className="press" onClick={() => open(id)} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '6px 4px', borderRadius: 6, cursor: 'pointer', fontSize: 14.5, color: 'var(--text3)' }}><PageIcon icon={pages[id].icon} size={15} />{pages[id].title || 'Uten tittel'}</div>)}</details>}
     </div>}
@@ -1005,7 +1015,7 @@ export default function App() {
       [p.wiki ? 'Fjern wiki-merke' : 'Gjør om til wiki', '✓', () => updPage(id, x => ({ ...x, wiki: !x.wiki }))],
       ['Lagre som mal', '▤', () => saveTemplate(id)],
       ['Importer', <Icon.download size={16} />, () => { setSettingsTab('import'); setSettings(true); }],
-      ['Eksporter som Markdown', '⇩', () => download((p.title || 'side').replace(/[\\/:*?"<>|]+/g, '-') + '.md', pageToMd(p))],
+      ['Eksporter som Markdown', '⇩', () => download((p.title || 'side').replace(/[\\/:*?"<>|]+/g, '-') + '.md', pageToMd(p, pages))],
       ['Eksporter som PDF', '⇩', () => printPages([p], fileUrl) || showToast('Tillat popup-vinduer for å skrive ut')],
       ['Send som e-post', '✉', () => { location.href = `mailto:?subject=${encodeURIComponent(p.title || 'Notat')}&body=${encodeURIComponent(pageText(p).slice(0, 1800))}`; }],
       ...(shared ? [] : [['Legg i Skjold Drive', '⇪', () => leggIDrive(id)]]),
@@ -1157,7 +1167,7 @@ export default function App() {
         </div>
         <div style={{ flex: '1 1 0', overflow: screen === 'graph' ? 'hidden' : 'auto', paddingBottom: screen === 'graph' ? 0 : 60, position: 'relative' }} onClick={() => slash !== null && setSlash(null)}>{content}</div>
         {menu && PageMenu()}
-        {peek && pages[peek] && <SidePeek page={pages[peek]} onOpen={() => open(peek)} onClose={() => setPeek(null)} />}
+        {peek && pages[peek] && <SidePeek page={pages[peek]} pages={pages} onOpen={() => open(peek)} onClose={() => setPeek(null)} />}
         {!ai && <div onClick={() => setAi(true)} title="Spør KI" style={{ position: 'absolute', right: 22, bottom: 22, width: 48, height: 48, borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 6 }}><Logo size={34} round /></div>}
         {ai && AiSheet}
         {toast && <div style={toastSt(30)}>{toast}</div>}

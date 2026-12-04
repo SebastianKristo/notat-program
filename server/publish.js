@@ -39,8 +39,9 @@ export function tex(src, display) {
   catch { return null; }
 }
 
-// [[Tittel]] og [[Tittel|tekst]] blir vanlig tekst på en publisert side
-const unlink = s => String(s ?? '').replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, a, b) => (b || a).trim());
+// [[Tittel]], [[#side-id]] og [[…|tekst]] blir vanlig tekst på en publisert side (id-lenker får sidens navn)
+let titles = {};
+const unlink = s => String(s ?? '').replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, a, b) => { if (b) return b.trim(); a = a.trim(); return a.startsWith('#') ? (titles[a.slice(1)] || 'Slettet side') : a; });
 
 // Tekst med inline- og blokkmatte. Ugyldig LaTeX vises som skrevet.
 export function inline(text) {
@@ -94,7 +95,8 @@ export function blocksHtml(blocks = []) {
 
 const hasTex = page => (page.blocks || []).some(b => b.type === 'math' || /\$/.test(b.text || '') || /\$/.test(b.body || ''));
 
-export function pageHtml(page, { title, indexable }) {
+export function pageHtml(page, { title, indexable, pages = {} }) {
+  titles = Object.fromEntries(Object.entries(pages).filter(([, p]) => !p?.trashed).map(([id, p]) => [id, p.title || 'Uten tittel']));
   const icon = page.icon && !['doc', 'db'].includes(page.icon) && !/^(\{|i:|u:)/.test(String(page.icon)) ? esc(page.icon) : '';
   return `<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${indexable ? '' : '<meta name="robots" content="noindex">'}${hasTex(page) ? '\n<link rel="stylesheet" href="/p/_katex/katex.min.css">' : ''}

@@ -309,10 +309,10 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
           res.setHeader('Set-Cookie', `marg_p_${slug}=${sha(p.pw_hash + slug).slice(0, 32)}; Path=/p/${encodeURIComponent(slug)}; HttpOnly; SameSite=Lax; Max-Age=2592000`);
         }
       }
-      const page = (await workspace(p.user_id)).pages?.[p.page_id];
+      const ws = await workspace(p.user_id), page = ws.pages?.[p.page_id];
       if (!page) return html(404, '<!doctype html><meta charset="utf-8"><p style="font:16px system-ui;padding:40px">Siden er slettet.</p>');
       db.query('INSERT INTO page_views(slug, day, count) VALUES ($1, current_date, 1) ON CONFLICT (slug, day) DO UPDATE SET count=page_views.count+1', [slug]).catch(() => {});
-      html(200, pageHtml(page, { title: page.title || 'Skjold Notat', indexable: p.indexable }));
+      html(200, pageHtml(page, { title: page.title || 'Skjold Notat', indexable: p.indexable, pages: ws.pages }));
     }],
     ['GET', /^\/api\/publish\/([\w%æøå-]+)\/views$/, false, async (req, res, uid, [slug]) => {
       const r = await db.query(`SELECT d::date AS day, coalesce(v.count,0) AS count FROM generate_series(current_date-27, current_date, '1 day') d
