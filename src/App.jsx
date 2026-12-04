@@ -7,6 +7,8 @@ import { printPages, pageToMd } from './io.js';
 import { ShareModal, HistoryModal, AnalyticsModal, CoverPicker, coverCss, Comments, MeetingModal, SidePeek, Modal } from './PageExtras.jsx';
 import Database, { AutomationsModal, RowProps, PickDb, Pop, newSchema, newView, migrateDatabases, dbRows, schemaOf, statusProp, dateProp, OPT_COLORS } from './Database.jsx';
 import { titleIndex, linkHtml, backlinks } from './links.js';
+import { parseMath, hasMath, replaceMath, richHtml, renderTex, katexReady, whenKatex } from './math.js';
+import { segments, moveBlock as moveIn, normalize, resize, emptyColumns } from './columns.js';
 import Graph from './Graph.jsx';
 import Palette from './Palette.jsx';
 import { usePeople } from './Avatar.jsx';
@@ -61,23 +63,75 @@ function PageIcon({ icon, size = 23 }) {
 
 const caretEnd = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
 // Redigerbar tekst. Uten fokus vises [[lenker]] som klikkbare lenker (linkify); med fokus redigeres råteksten.
-function Editable({ text, onChange, style, placeholder, onKeyDown, autoFocus, readOnly, linkify, onLink, onTyped }) {
+function Editable({ text, onChange, style, placeholder, onKeyDown, autoFocus, readOnly, linkify, onLink, onTyped, onMath }) {
   const ref = useRef(null), focused = useRef(false), [, repaint] = useState(0);
   const raw = text || '';
+  const rich = (linkify && raw.includes('[[')) || (onMath && raw.includes('$') && hasMath(raw));
+  useEffect(() => { if (rich && !katexReady() && raw.includes('$')) return whenKatex(() => repaint(x => x + 1)); }, [rich, raw]);
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    if (linkify && !focused.current && raw.includes('[[')) { const h = linkify(raw); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } return; }
+    if (rich && !focused.current) { const h = richHtml(raw, linkify); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } return; }
     if (el.dataset.h) { delete el.dataset.h; el.innerText = raw; } else if (el.innerText !== raw) el.innerText = raw;
   });
   useEffect(() => { if (autoFocus && ref.current) { ref.current.focus(); caretEnd(ref.current); } }, [autoFocus]);
   return <div ref={ref} className="editable" contentEditable={!readOnly} suppressContentEditableWarning data-ph={placeholder}
     style={{ outline: 'none', minWidth: 0, flex: 1, ...style }}
-    onMouseDown={e => { const a = e.target.closest?.('a.wikilink'); if (a && (!focused.current || e.metaKey || e.ctrlKey)) { e.preventDefault(); onLink?.(a.dataset.link); } }}
+    onMouseDown={e => {
+      const a = e.target.closest?.('a.wikilink'); if (a && (!focused.current || e.metaKey || e.ctrlKey)) { e.preventDefault(); onLink?.(a.dataset.link); return; }
+      const m = e.target.closest?.('[data-ms]'); if (m && onMath && !readOnly) { e.preventDefault(); onMath({ start: +m.dataset.ms, end: +m.dataset.me, display: m.dataset.md === '1', tex: parseMath(raw.slice(+m.dataset.ms, +m.dataset.me))[0]?.v ?? '', at: m.getBoundingClientRect() }); }
+    }}
     onFocus={() => { focused.current = true; const el = ref.current; if (el?.dataset.h) { delete el.dataset.h; el.innerText = raw; caretEnd(el); } }}
     onBlur={() => { focused.current = false; repaint(x => x + 1); }}
     onInput={e => { const el = e.currentTarget; onChange(el.innerText);
       if (onTyped) { const s = window.getSelection(); if (s.rangeCount) { const r = s.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(s.focusNode, s.focusOffset); onTyped(r.toString(), el); } } }}
     onKeyDown={onKeyDown} />;
+}
+// Hvor i råteksten markeringen står (start/slutt), for ⌘⇧E
+const selOffsets = el => { const s = window.getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) { const n = el.innerText.length; return [n, n]; }
+  const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
+  const a = pre.toString().length; return [a, a + r.toString().length]; };
+
+// Liten popover for å skrive LaTeX, med forhåndsvisning og feilmelding
+function MathEdit({ tex, display, at, onSave, onClose }) {
+  const [v, setV] = useState(tex || ''), [, repaint] = useState(0);
+  useEffect(() => whenKatex(() => repaint(x => x + 1)), []);
+  const r = v.trim() ? renderTex(v, display) : null;
+  const save = () => onSave(v);
+  return <Pop at={at} onClose={save} width={display ? 460 : 360}>
+    <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>{display ? 'Ligning' : 'Innebygd ligning'} · LaTeX</div>
+      <textarea autoFocus value={v} onChange={e => setV(e.target.value)} rows={display ? Math.min(8, Math.max(2, v.split('\n').length + 1)) : 1} placeholder={display ? '\\int_0^1 x^2\\,dx = \\frac{1}{3}' : 'x^2 + y^2 = r^2'} spellCheck={false}
+        onKeyDown={e => { if (e.key === 'Enter' && (!display || e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}
+        style={{ resize: 'vertical', minHeight: 34, borderRadius: 8, border: 0, outline: 'none', padding: '8px 10px', background: 'var(--s3)', color: 'var(--text)', font: '14px/1.5 var(--mono)', boxShadow: r?.error ? 'inset 0 0 0 1px var(--red-fg, #ec8c8c)' : 'inset 0 0 0 1px var(--line2)' }} />
+      <div style={{ minHeight: 34, padding: '8px 10px', borderRadius: 8, background: 'var(--s1)', overflowX: 'auto', textAlign: 'center', fontSize: 17 }}>
+        {!v.trim() ? <span style={{ color: 'var(--faint)', fontSize: 13 }}>Forhåndsvisning</span>
+          : !r ? <span style={{ color: 'var(--faint)', fontSize: 13 }}>Laster …</span>
+          : r.error ? <span style={{ color: 'var(--red-fg, #ec8c8c)', fontSize: 13, fontFamily: 'var(--mono)' }}>ⓘ Ugyldig LaTeX: {r.error}</span>
+          : <span dangerouslySetInnerHTML={{ __html: r.html }} />}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--faint)' }}>
+        <span style={{ flex: 1 }}>{display ? '⌘↵ for å lagre' : '↵ for å lagre'} · esc for å avbryte</span>
+        {tex && <span className="press" onClick={() => onSave('')} style={{ cursor: 'pointer', padding: '3px 8px', borderRadius: 6, color: 'var(--muted)' }}>Fjern</span>}
+        <span className="press" onClick={save} style={{ cursor: 'pointer', padding: '3px 10px', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600 }}>Ferdig</span>
+      </div>
+    </div>
+  </Pop>;
+}
+
+// Ligningsblokk: gjengis med KaTeX, klikk for å redigere
+function MathBlock({ tex, onEdit, onKeyDown, fg }) {
+  const [, repaint] = useState(0);
+  useEffect(() => { if (tex?.trim()) return whenKatex(() => repaint(x => x + 1)); }, [!!tex?.trim()]);
+  const r = tex?.trim() ? renderTex(tex, true) : null;
+  const old = { fontFamily: 'Georgia,"Times New Roman",serif', fontStyle: 'italic', fontSize: 21, whiteSpace: 'pre-wrap' };
+  return <div className="m-block" tabIndex={0} contentEditable={false} onClick={e => onEdit?.(e.currentTarget.getBoundingClientRect())}
+    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onEdit?.(e.currentTarget.getBoundingClientRect()); } else onKeyDown?.(e); }}
+    title={r?.error ? 'Ugyldig LaTeX: ' + r.error : undefined}
+    style={{ borderRadius: 8, padding: '14px 16px', margin: '8px 0', textAlign: 'center', cursor: onEdit ? 'pointer' : 'default', overflowX: 'auto', outline: 'none', color: fg }}>
+    {!tex?.trim() ? <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', color: 'var(--faint)', fontSize: 15 }}><span style={{ fontSize: 18 }}>∑</span>Legg til en TeX-ligning</span>
+      : !r || r.error ? <span style={old}>{tex}</span>
+      : <span style={{ fontSize: 19 }} dangerouslySetInnerHTML={{ __html: r.html }} />}
+  </div>;
 }
 
 export default function App() {
@@ -156,7 +210,8 @@ export default function App() {
   const [linkQ, setLinkQ] = useState(null);       // { i, q, sel } mens du skriver [[
   const [blockMenu, setBlockMenu] = useState(null); // { i, at }
   const [bmSub, setBmSub] = useState(null), [bmQ, setBmQ] = useState('');
-  const [dragB, setDragB] = useState({});          // { from, over, after } når en blokk dras
+  const [dragB, setDragB] = useState({});          // { from, over, where } når en blokk dras
+  const [mathEd, setMathEd] = useState(null);      // { i, start, end, display, tex, at, block }
   const [commentQuote, setCommentQuote] = useState('');
   const [palette, setPalette] = useState(false);
   const [pmSub, setPmSub] = useState(null), [pmQ, setPmQ] = useState('');
@@ -207,8 +262,10 @@ export default function App() {
     setData(d => ({ ...d, pages: { ...d.pages, [id]: { ...f(d.pages[id]), t: Date.now() } } }));
   };
   const updBlock = (i, patch) => updPage(pageId, p => ({ ...p, blocks: p.blocks.map((b, j) => j === i ? { ...b, ...patch } : b) }));
-  const insertBlock = (i, b) => { updPage(pageId, p => { const bl = [...p.blocks]; bl.splice(i, 0, b); return { ...p, blocks: bl }; }); setFocus(b.id); };
-  const removeBlock = i => updPage(pageId, p => ({ ...p, blocks: p.blocks.filter((_, j) => j !== i) }));
+  // En ny blokk rett etter en blokk i en kolonne havner i samme kolonne (top: utenfor kolonnene)
+  const insertBlock = (i, b, top) => { updPage(pageId, p => { const bl = [...p.blocks], prev = bl[i - 1];
+    bl.splice(i, 0, !top && prev?.cg != null && b.cg == null ? { ...b, cg: prev.cg, ci: prev.ci || 0 } : b); return { ...p, blocks: bl }; }); setFocus(b.id); };
+  const removeBlock = i => updPage(pageId, p => ({ ...p, blocks: normalize(p.blocks.filter((_, j) => j !== i)) }));
 
   const newPage = (parent = null) => {
     const id = 'p' + uid();
@@ -486,12 +543,12 @@ export default function App() {
     const nt = k < 0 ? t + `[[${title}]]` : t.slice(0, k) + `[[${title}]]` + t.slice(k + 2 + q.length);
     updBlock(i, { text: nt }); setLinkQ(null); focusBlockEnd(b.id);
   };
-  const MD = { '# ': 'h', '## ': 'h2', '### ': 'h3', '- ': 'li', '* ': 'li', '1. ': 'ol', '[] ': 'todo', '> ': 'quote', '```': 'code', '---': 'divider' };
+  const MD = { '$$': 'math', '# ': 'h', '## ': 'h2', '### ': 'h3', '- ': 'li', '* ': 'li', '1. ': 'ol', '[] ': 'todo', '> ': 'quote', '```': 'code', '---': 'divider' };
   const onTyped = i => (before, el) => {
     const b = page.blocks[i]; if (!b) return;
     const m = before.match(/\[\[([^\]\n]*)$/);
     if (m) setLinkQ(l => ({ i, q: m[1], sel: l?.i === i ? Math.min(l.sel, 8) : 0 })); else if (linkQ?.i === i) setLinkQ(null);
-    if (b.type === 'p' && MD[before] && el.innerText === before) { updBlock(i, { type: MD[before], text: '' }); el.innerText = ''; if (MD[before] === 'divider') insertBlock(i + 1, { id: uid(), type: 'p', text: '' }); }
+    if (b.type === 'p' && MD[before] && el.innerText === before) { updBlock(i, { type: MD[before], text: '' }); el.innerText = ''; if (MD[before] === 'divider') insertBlock(i + 1, { id: uid(), type: 'p', text: '' }); if (MD[before] === 'math') setTimeout(() => { const m = document.querySelector(`[data-bid="${b.id}"] .m-block`); m && setMathEd({ i, block: true, display: true, tex: '', at: m.getBoundingClientRect() }); }, 40); }
   };
   const LinkMenu = i => { const list = linkCands(linkQ.q);
     return <div contentEditable={false} onMouseDown={e => e.preventDefault()} style={{ position: 'absolute', left: 0, top: '100%', zIndex: 16, width: 320, ...menuSt, padding: 6 }}>
@@ -510,6 +567,10 @@ export default function App() {
       if (e.key === 'Enter' && n) { e.preventDefault(); const list = linkCands(linkQ.q); if (linkQ.sel < list.length) pickLink(i, list[linkQ.sel][1].title); else { createPage(linkQ.q.trim()); pickLink(i, linkQ.q.trim()); } return; }
       if (e.key === 'Escape') { setLinkQ(null); return; }
     }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'e' || e.key === 'E') && b.type !== 'math' && b.type !== 'code') { e.preventDefault();
+      const el = e.currentTarget, [a, z] = selOffsets(el), t = el.innerText; if (t !== (b.text || '')) updBlock(i, { text: t });
+      const sel = window.getSelection(), rr = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+      setMathEd({ i, start: a, end: z, display: false, tex: t.slice(a, z), at: rr && rr.width + rr.height ? rr : el.getBoundingClientRect(), fresh: true }); return; }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); const h = e.currentTarget.closest('.blk')?.querySelector('.blk-handle'); setBlockMenu({ i, at: (h || e.currentTarget).getBoundingClientRect() }); return; }
     if (e.key === 'Enter' && (prefs.enterNewBlock ? !e.shiftKey : e.shiftKey) && !['math', 'code'].includes(b.type)) {
       e.preventDefault();
@@ -524,18 +585,31 @@ export default function App() {
       e.preventDefault(); setSlashQ(''); setSlashSel(0); setSlash(i);
     } else if (e.key === 'Escape') setSlash(null);
   };
-  const moveBlock = (from, to) => { if (from === to || from + 1 === to) return; updPage(pageId, p => { const bl = [...p.blocks], [x] = bl.splice(from, 1); bl.splice(to > from ? to - 1 : to, 0, x); return { ...p, blocks: bl }; }); };
+  const dropBlock = (from, target) => updPage(pageId, p => ({ ...p, blocks: moveIn(p.blocks, from, target, () => 'g' + uid()) }));
+  // Hvor på blokken du slipper: venstre/høyre kant lager kolonner (bare på bred skjerm), ellers over/under
+  const blockZone = (e, el) => { const r = el.getBoundingClientRect(), edge = Math.max(28, Math.min(80, r.width * .12));
+    if (wide && e.clientX < r.left + edge) return 'left'; if (wide && e.clientX > r.right - edge) return 'right';
+    return e.clientY > r.top + r.height / 2 ? 'below' : 'above'; };
+  const saveMath = v => { const m = mathEd; setMathEd(null); if (!m) return; const b = page.blocks[m.i]; if (!b) return;
+    if (m.block) { updBlock(m.i, { text: v.trim() }); return; }
+    if (!v.trim() && m.fresh) { focusBlockEnd(b.id); return; }
+    updBlock(m.i, { text: replaceMath(b.text || '', m.start, m.end, v, m.display) }); };
+  const colResize = (sg, c) => e => { e.preventDefault(); const box = e.currentTarget.parentElement, W = box.getBoundingClientRect().width - (sg.cols.length - 1) * 46, x0 = e.clientX, base = page.blocks;
+    box.classList.add('resizing');
+    const mv = ev => updPage(pageId, p => ({ ...p, blocks: resize(base, sg.g, c, (ev.clientX - x0) / Math.max(1, W)) }));
+    const up = () => { box.classList.remove('resizing'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); };
   const fgOf = c => c && !c.startsWith('bg-') ? C[c]?.fg : undefined;
 
   const Block = ({ b, i }) => {
     const key = pageId + i, open_ = !!tog[key], fg = fgOf(b.color);
     const ed = (style, ph) => <Editable readOnly={locked} text={b.text} placeholder={ph} autoFocus={focus && focus === b.id} style={{ ...style, ...(fg ? { color: fg } : {}) }}
-      onChange={t => updBlock(i, { text: t })} onKeyDown={onBlockKey(i, b)} linkify={linkify} onLink={onLink} onTyped={onTyped(i)} />;
+      onChange={t => updBlock(i, { text: t })} onKeyDown={onBlockKey(i, b)} linkify={linkify} onLink={onLink} onTyped={onTyped(i)} onMath={m => setMathEd({ i, ...m })} />;
     const bg = b.color?.startsWith('bg-') ? { background: C[b.color.slice(3)]?.bg, borderRadius: 5, padding: '0 6px', margin: '1px -6px' } : {};
-    const dz = dragB.over === i ? (dragB.after ? 'inset 0 -2px 0 var(--accent)' : 'inset 0 2px 0 var(--accent)') : undefined;
+    const dz = dragB.over === i && dragB.from !== i ? { above: 'inset 0 2px 0 var(--accent)', below: 'inset 0 -2px 0 var(--accent)', left: 'inset 3px 0 0 var(--accent)', right: 'inset -3px 0 0 var(--accent)' }[dragB.where] : undefined;
     const wrap = (c, st) => <div className="blk" data-bid={b.id} style={{ position: 'relative', ...st, ...bg, ...(dz ? { boxShadow: dz } : {}) }}
-      onDragOver={e => { if (dragB.from == null) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; if (dragB.over !== i || dragB.after !== after) setDragB(d => ({ ...d, over: i, after })); }}
-      onDrop={e => { if (dragB.from == null) return; e.preventDefault(); moveBlock(dragB.from, dragB.after ? i + 1 : i); setDragB({}); }}>
+      onDragOver={e => { if (dragB.from == null) return; e.preventDefault(); e.stopPropagation(); const where = blockZone(e, e.currentTarget); if (dragB.over !== i || dragB.where !== where) setDragB(d => ({ ...d, over: i, where })); }}
+      onDrop={e => { if (dragB.from == null) return; e.preventDefault(); e.stopPropagation(); if (dragB.from !== i) dropBlock(dragB.from, { i, where: dragB.where || 'below' }); setDragB({}); }}>
       {wide && !locked && <div className="blk-gutter" contentEditable={false} style={{ top: { h: 25, h2: 18, h3: 14, callout: 22, math: 22, code: 14, quote: 9 }[b.type] ?? 5 }}>
         <span className="blk-btn" title="Klikk for å legge til en blokk under" onClick={() => { const id = uid(); insertBlock(i + 1, { id, type: 'p', text: '' }); setSlashQ(''); setSlashSel(0); setSlash(i + 1); }}><Icon.plus size={16} /></span>
         <span className="blk-btn blk-handle" draggable title="Dra for å flytte · klikk for å åpne menyen" onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-blokk', String(i)); setDragB({ from: i }); }} onDragEnd={() => setDragB({})}
@@ -554,7 +628,7 @@ export default function App() {
           <span onClick={() => locked ? showToast('Siden er låst') : updBlock(i, { done: !done })} style={{ width: 19, height: 19, flex: 'none', marginTop: 4, borderRadius: 4, border: `1.5px solid ${done ? 'var(--accent)' : 'var(--faint)'}`, background: done ? 'var(--accent)' : 'transparent', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--on-accent)', cursor: 'pointer' }}>{done ? '✓' : ''}</span>
           {ed({ color: done ? 'var(--faint)' : 'var(--text2)', textDecoration: done ? 'line-through' : 'none' }, 'Gjøremål')}</div>); }
       case 'callout': return wrap(<div style={{ display: 'flex', gap: 12, background: 'var(--s2)', borderRadius: 8, padding: '14px 16px', margin: '8px 0', fontSize: 16.5, lineHeight: 1.5 }}><span>{b.icon || '💡'}</span>{ed({}, 'Utheving')}</div>);
-      case 'math': return wrap(<div style={{ background: 'var(--s1)', boxShadow: 'inset 0 0 0 1px var(--line2)', borderRadius: 8, padding: '16px', margin: '10px 0', textAlign: 'center' }}>{ed({ fontFamily: 'Georgia,"Times New Roman",serif', fontStyle: 'italic', fontSize: 21 }, 'Formel')}</div>);
+      case 'math': return wrap(<MathBlock tex={b.text} fg={fg} onKeyDown={onBlockKey(i, b)} onEdit={locked ? null : at => setMathEd({ i, block: true, display: true, tex: b.text || '', at })} />);
       case 'code': return wrap(<div style={{ background: 'var(--s1)', boxShadow: 'inset 0 0 0 1px var(--line2)', borderRadius: 8, padding: '12px 16px', margin: '8px 0' }}>
         <div contentEditable={false} style={{ fontSize: 11.5, color: 'var(--faint)', fontFamily: 'var(--mono)', marginBottom: 6 }}>kode</div>
         <Editable readOnly={locked} text={b.text} placeholder="Skriv kode …" autoFocus={focus && focus === b.id} style={{ fontFamily: 'var(--mono)', fontSize: 14, lineHeight: 1.6, color: 'var(--text2)', tabSize: 2 }} onChange={t => updBlock(i, { text: t })} onKeyDown={onBlockKey(i, b)} /></div>);
@@ -611,6 +685,12 @@ export default function App() {
     if (t.startsWith('db-inline')) { if (pageId.startsWith('s:')) return showToast('Ikke mulig på en delt side'); const dbid = newDatabase(pageId, t.split(':')[1] || 'table'); updBlock(i, { type: 'dbview', db: dbid, id, text: '' }); return; }
     if (t === 'db-page') { if (pageId.startsWith('s:')) return showToast('Ikke mulig på en delt side'); const dbid = newDatabase(pageId, 'table'); updBlock(i, { type: 'pagelink', ref: dbid, id, text: '' }); openSoon(dbid); return; }
     if (t === 'db-linked') { setModal({ type: 'pickdb', i }); return; }
+    if (t.startsWith('cols:')) { const g = 'g' + uid(), cols = emptyColumns(+t.split(':')[1], uid, g);
+      updPage(pageId, p => { const bl = [...p.blocks], cur = bl[i]; const keep = cur && (cur.text || cur.type !== 'p') ? [{ ...cur, id }] : [];
+        bl.splice(i, 1, ...keep, ...cols); return { ...p, blocks: normalize(bl) }; }); setFocus(cols[0].id); return; }
+    if (t === 'imath') { const el = document.querySelector(`[data-bid="${id}"] .editable`), n = (blk.text || '').length; updBlock(i, { id });
+      setMathEd({ i, start: n, end: n, display: false, tex: '', fresh: true, at: (el || document.body).getBoundingClientRect() }); return; }
+    if (t === 'math') { updBlock(i, { type: 'math', id, text: blk.text || '' }); setTimeout(() => { const m = document.querySelector(`[data-bid="${id}"] .m-block`); if (m) setMathEd({ i, block: true, display: true, tex: blk.text || '', at: m.getBoundingClientRect() }); }, 40); return; }
     updBlock(i, { type: t, id }); setFocus(id + '-' + t); setTimeout(() => setFocus(id), 0);
   };
   const slashList = () => { const ql = slashQ.trim().toLowerCase();
@@ -709,8 +789,18 @@ export default function App() {
       {page.comments?.length ? null : <div style={{ height: 1, background: 'var(--line2)', margin: '10px 0 14px' }} />}</div>}
     {(page.props || []).map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', height: 34 }}><span style={{ width: 110, color: 'var(--muted)', fontSize: 15 }}>{p.k}</span>{pill(p.v, p.c)}</div>)}
     {(page.props || []).length > 0 && <div style={{ height: 1, background: 'var(--line2)', margin: '14px 0 10px' }} />}
-    {(page.blocks || []).map((b, i) => <React.Fragment key={b.id || i}>{Block({ b, i })}</React.Fragment>)}
-    {!locked && <div onClick={() => { const last = page.blocks[page.blocks.length - 1]; if (last && last.type === 'p' && !last.text) setFocus(last.id + '-x') || setTimeout(() => setFocus(last.id), 0); else insertBlock(page.blocks.length, { id: uid(), type: 'p', text: '' }); }} style={{ minHeight: isEmpty ? 120 : 60, cursor: 'text' }} />}
+    {segments(page.blocks || []).map(sg => sg.kind === 'block' ? <React.Fragment key={page.blocks[sg.i].id || sg.i}>{Block({ b: page.blocks[sg.i], i: sg.i })}</React.Fragment>
+      : <div key={'g' + sg.g} className={'cols' + (wide ? '' : ' cols-stack')}>
+        {sg.cols.map((ix, c) => <React.Fragment key={c}>
+          {c > 0 && <div className="col-gap" onPointerDown={wide && !locked ? colResize(sg, c - 1) : undefined}><span /></div>}
+          <div className="col" style={{ flex: wide ? `${sg.widths[c]} 1 0` : 'none' }}>{ix.map(i => <React.Fragment key={page.blocks[i].id || i}>{Block({ b: page.blocks[i], i })}</React.Fragment>)}</div>
+        </React.Fragment>)}
+      </div>)}
+    {!locked && <div onDragOver={e => { if (dragB.from == null) return; e.preventDefault(); if (dragB.over !== 'end') setDragB(d => ({ ...d, over: 'end' })); }}
+      onDrop={e => { if (dragB.from == null) return; e.preventDefault(); dropBlock(dragB.from, { end: true }); setDragB({}); }}
+      onClick={() => { const last = page.blocks[page.blocks.length - 1]; if (last && last.type === 'p' && !last.text && last.cg == null) setFocus(last.id + '-x') || setTimeout(() => setFocus(last.id), 0); else insertBlock(page.blocks.length, { id: uid(), type: 'p', text: '' }, true); }}
+      style={{ minHeight: isEmpty ? 120 : 60, cursor: 'text', boxShadow: dragB.over === 'end' ? 'inset 0 2px 0 var(--accent)' : undefined }} />}
+    {mathEd && <MathEdit key={mathEd.i + ':' + mathEd.start} tex={mathEd.tex} display={mathEd.display} at={mathEd.at} onSave={saveMath} onClose={() => { const b = page.blocks[mathEd.i]; setMathEd(null); if (b && !mathEd.block) focusBlockEnd(b.id); }} />}
     {isEmpty && <div style={{ marginTop: 20, fontFamily: 'var(--font)' }}>
       <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}>Kom i gang med</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{starters.map(([l, ic, f]) => <span key={l} className="press" onClick={f} style={{ display: 'inline-flex', gap: 7, alignItems: 'center', height: 32, padding: '0 12px', borderRadius: 9, fontSize: 13.5, cursor: 'pointer', background: 'var(--s2)', boxShadow: 'inset 0 0 0 1px var(--line2)', color: 'var(--text3)' }}>{ic}{l}</span>)}</div>

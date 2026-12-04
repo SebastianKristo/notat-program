@@ -31,8 +31,8 @@ export function pageToMd(p) {
   const lines = [`# ${p.title || 'Uten tittel'}`, ''];
   for (const b of p.blocks || []) {
     const t = b.text || '';
-    lines.push({ h: `## ${t}`, li: `- ${t}`, todo: `- [${b.done ? 'x' : ' '}] ${t}`, quote: `> ${t}`, callout: `> ${b.icon || '💡'} ${t}`, math: `$$${t}$$`, divider: '---', toggle: `<details><summary>${t}</summary>\n\n${b.body || ''}\n</details>`, image: `![${t}](${b.url || ''})` }[b.type] ?? t);
-    if (!['li', 'todo'].includes(b.type)) lines.push('');
+    lines.push({ h: `## ${t}`, h2: `### ${t}`, h3: `#### ${t}`, ol: `1. ${t}`, code: '```\n' + t + '\n```', li: `- ${t}`, todo: `- [${b.done ? 'x' : ' '}] ${t}`, quote: `> ${t}`, callout: `> ${b.icon || '💡'} ${t}`, math: t.includes('\n') ? `$$\n${t}\n$$` : `$$${t}$$`, divider: '---', toggle: `<details><summary>${t}</summary>\n\n${b.body || ''}\n</details>`, image: `![${t}](${b.url || ''})` }[b.type] ?? t);
+    if (!['li', 'todo', 'ol'].includes(b.type)) lines.push('');
   }
   return lines.join('\n');
 }
