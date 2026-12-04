@@ -184,7 +184,11 @@ export function Cell({ prop, rowId, row, ctx, compact }) {
         <input readOnly={ro} type="number" value={v ?? ''} onChange={e => set(e.target.value === '' ? null : +e.target.value)} placeholder={compact ? '' : 'Tom'} style={{ ...inputSt, width: prop.fmt === 'bar' ? 46 : '100%', fontFamily: 'var(--mono)', fontSize: 13.5 }} />
         {prop.fmt === 'pct' && <span style={{ color: 'var(--muted)' }}>%</span>}{prop.fmt === 'kr' && <span style={{ color: 'var(--muted)' }}>kr</span>}
         {prop.fmt === 'bar' && <span style={{ flex: 1, height: 5, borderRadius: 3, background: 'var(--s6)', overflow: 'hidden', minWidth: 40 }}><span style={{ display: 'block', height: '100%', width: `${Math.max(0, Math.min(100, +v || 0))}%`, background: 'var(--accent)' }} /></span>}</span>;
-    case 'date': return <input readOnly={ro} type="date" value={v || ''} onChange={e => set(e.target.value || null)} style={{ ...inputSt, fontSize: 13.5, colorScheme: 'inherit' }} />;
+    // Norsk dato uansett språket i nettleseren: teksten er vår, og datovelgeren ligger usynlig over den.
+    case 'date': return <label style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%', minHeight: 20, fontSize: 13.5, cursor: ro ? 'default' : 'pointer' }}>
+      <span style={{ color: v ? 'var(--text)' : 'var(--faint)' }}>{v ? fmtDate(v) : (compact ? '' : 'Tom')}</span>
+      {!ro && <input type="date" value={v || ''} onChange={e => set(e.target.value || null)} onClick={e => { try { e.currentTarget.showPicker(); } catch { /* eldre nettlesere */ } }}
+        aria-label={prop.name} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', colorScheme: 'dark' }} />}</label>;
     case 'check': return <span onClick={() => !ro && set(!v)} role="checkbox" aria-checked={!!v} style={{ width: 17, height: 17, borderRadius: 4, border: `1.5px solid ${v ? 'var(--accent)' : 'var(--faint)'}`, background: v ? 'var(--accent)' : 'transparent', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--on-accent)', cursor: ro ? 'default' : 'pointer' }}>{v ? '✓' : ''}</span>;
     case 'created': return <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{row.created ? new Date(row.created).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>;
     case 'rollup': { const r = rollupOf(pages, row, prop, schema);
