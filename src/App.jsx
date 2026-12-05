@@ -301,7 +301,6 @@ export default function App() {
     setData(d => ({ ...d, pages: { ...d.pages, [id]: { icon: 'doc', title: '', props: [], blocks: [b], parent, t: Date.now(), fullWidth: prefs.fullWidth || undefined } }, priv: parent ? d.priv : [id, ...d.priv] }));
     if (parent) setExp(e => ({ ...e, [parent]: true }));
     go({ screen: 'page', pageId: id }); setAi(false); setFocus('title');
-    showToast(parent ? 'Ny underside opprettet' : 'Ny side opprettet');
   };
   // ---------- Skjold Drive: snarveier til sidene ----------
   // Adressen som åpner en side: der appen er servert fra (nettet), ellers serveradressen (Mac og mobil).
@@ -334,7 +333,7 @@ export default function App() {
     go({ screen: 'page', pageId: id }); setAi(false); setFocus(ny.tittel ? null : 'title');
     try { history.replaceState(null, '', location.pathname + '#page=' + id); } catch { /* */ }
     const drive = ny.drive;
-    if (!drive) return showToast('Ny side opprettet');
+    if (!drive) return;
     if (!godkjentDrive(drive)) { if (!window.confirm(`Legge siden i Skjold Drive på ${new URL(drive).host}?`)) return; godkjennDrive(drive); }
     huskDrive(drive);
     showToast('Legger siden i Drive …');
@@ -565,7 +564,7 @@ export default function App() {
       {!closed[name] && ids.filter(id => pages[id]).map(row)}</div>);
 
   const unread = (data.inbox || []).filter(n => !n.read).length;
-  const quick = [['cal', 'Kalender', Icon.cal], ['inbox', 'Innboks', Icon.inbox], ['graph', 'Sidekart', Icon.graph], ...(trashCount ? [['trash', 'Papirkurv', () => <span style={{ fontSize: 20 }}>🗑️</span>]] : [])];
+  const quick = [['graph', 'Sidekart', Icon.graph], ...(trashCount ? [['trash', 'Papirkurv', () => <span style={{ fontSize: 20 }}>🗑️</span>]] : [])];
   const Home = () => <div>
     <div style={{ paddingTop: 10 }}>{quick.map(([k, l, Ic]) => <div key={k} className="press" onClick={() => setScreen(k)} style={{ display: 'flex', alignItems: 'center', gap: 15, height: 50, padding: '0 22px', cursor: 'pointer' }}>
       <span style={{ width: 28, display: 'grid', placeItems: 'center', color: 'var(--muted2)' }}><Ic /></span><span style={{ fontSize: 17.5, fontWeight: 500 }}>{l}</span>
@@ -1292,26 +1291,31 @@ export default function App() {
     {barBtn('Ferdig', <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--accent-fg)' }}>Ferdig</span>, () => { setSlash(null); document.activeElement?.blur?.(); })}
   </div>;
   return <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
-    {!isPg && screen !== 'search' && <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '10px 14px 4px', alignItems: 'center' }}>
-      <div onClick={() => setSettings(true)} style={{ position: 'relative', width: 50, height: 50, flex: 'none', borderRadius: '50%', background: 'var(--s3)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.06)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{sync.auth.token ? <MyAvatar email={sync.auth.email} size={44} bg="var(--s3)" /> : <span style={{ borderRadius: 8, overflow: 'hidden', display: 'flex' }}><AppIcon variant={appIcon} size={30} /></span>}{sync.status !== 'synket' && sync.auth.token && <span style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: '#eb5757', boxShadow: '0 0 0 2px var(--s3)' }} />}</div>
-      <div onClick={() => { go({ screen: 'home' }); setMenu(false); }} style={{ flex: '1 1 auto', height: 50, borderRadius: 25, background: screen === 'home' ? 'var(--s4)' : 'var(--s2)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9, cursor: 'pointer' }}>
-        <Icon.home /><span style={{ fontSize: 17, fontWeight: 600 }}>{{ cal: 'Kalender', inbox: 'Innboks', trash: 'Papirkurv' }[screen] || 'Hjem'}</span></div>
+    {!isPg && screen !== 'search' && <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '0 16px 6px', alignItems: 'center' }}>
+      <div onClick={() => setSettings(true)} style={{ position: 'relative', width: 44, height: 44, flex: 'none', borderRadius: '50%', background: 'var(--m-avatar)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{sync.auth.token ? <MyAvatar email={sync.auth.email} size={40} bg="var(--m-avatar)" /> : <span style={{ borderRadius: 7, overflow: 'hidden', display: 'flex' }}><AppIcon variant={appIcon} size={26} /></span>}{sync.status !== 'synket' && sync.auth.token && <span style={{ position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: '50%', background: '#eb5757', boxShadow: '0 0 0 2px var(--bg)' }} />}</div>
+      <div onClick={() => { go({ screen: 'home' }); setMenu(false); }} style={{ flex: '1 1 auto', minWidth: 0, height: 44, borderRadius: 22, background: screen === 'home' ? 'var(--m-pill-on)' : 'var(--m-pill)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+        <Icon.home /><span style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'nowrap' }}>{{ cal: 'Kalender', inbox: 'Innboks', trash: 'Papirkurv' }[screen] || 'Hjem'}</span></div>
+      {[['Spør AI', Icon.chat, () => setAi(true), false],
+        ['Kalender', Icon.cal, () => { go({ screen: 'cal' }); setMenu(false); }, screen === 'cal'],
+        ['Innboks', Icon.inbox, () => { go({ screen: 'inbox' }); setMenu(false); }, screen === 'inbox', unread > 0]].map(([l, Ic, f, on, prikk]) =>
+        <div key={l} role="button" aria-label={l} onClick={f} style={{ position: 'relative', width: 54, height: 44, flex: 'none', borderRadius: 22, background: on ? 'var(--m-pill-on)' : 'var(--m-pill)', color: 'var(--text2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+          <Ic size={22} />{prikk && <span style={{ position: 'absolute', top: 8, right: 13, width: 8, height: 8, borderRadius: '50%', background: '#eb5757' }} />}</div>)}
     </div>}
-    {isPg && <div style={{ height: 60, flex: 'none' }} />}
+    {isPg && <div style={{ height: 52, flex: 'none' }} />}
     <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto', paddingBottom: edit.typing ? '60vh' : 140, overscrollBehavior: 'contain' }} onClick={() => slash !== null && setSlash(null)}><div key={isPg ? pageId : screen} className="anim-side">{content}</div></div>
     {isPg && <>
-      <div onClick={back} style={{ position: 'absolute', left: 16, top: 'calc(8px + env(safe-area-inset-top))', width: 44, height: 44, borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 5 }}><Icon.back /></div>
-      <div style={{ position: 'absolute', right: 16, top: 'calc(8px + env(safe-area-inset-top))', height: 44, borderRadius: 22, ...glass, display: 'flex', alignItems: 'center', gap: 16, padding: '0 16px', zIndex: 5 }}>
+      <div onClick={back} style={{ position: 'absolute', left: 16, top: 'env(safe-area-inset-top)', width: 44, height: 44, borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 5 }}><Icon.back /></div>
+      <div style={{ position: 'absolute', right: 16, top: 'env(safe-area-inset-top)', height: 44, borderRadius: 22, ...glass, display: 'flex', alignItems: 'center', gap: 16, padding: '0 16px', zIndex: 5 }}>
         <span onClick={() => setModal({ type: 'share' })} style={{ cursor: 'pointer', display: 'flex' }}><Icon.share /></span>
         <span onClick={() => setMenu(!menu)} style={{ cursor: 'pointer', letterSpacing: 2, fontSize: 18 }}>···</span></div>
     </>}
     {menu && PageMenu()}
     {screen !== 'search' && !edit.typing && <>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150, background: 'linear-gradient(transparent,var(--bg))', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', left: 18, right: 18, bottom: 'calc(18px + env(safe-area-inset-bottom))', display: 'flex', gap: 10 }}>
-        <div onClick={() => { setScreen('search'); setMenu(false); }} style={{ width: 58, height: 58, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
-        <div onClick={() => setAi(true)} style={{ flex: 1, height: 58, borderRadius: 29, ...glass, display: 'flex', alignItems: 'center', gap: 12, padding: '0 9px', cursor: 'pointer', minWidth: 0 }}><Logo size={40} round /><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>
-        <div onClick={() => newPage()} style={{ width: 58, height: 58, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
+      <div style={{ position: 'absolute', left: 28, right: 28, bottom: 'max(12px, calc(env(safe-area-inset-bottom) - 6px))', display: 'flex', gap: 11 }}>
+        <div onClick={() => { setScreen('search'); setMenu(false); }} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
+        <div onClick={() => setAi(true)} style={{ flex: 1, height: 48, borderRadius: 24, ...glass, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', cursor: 'pointer', minWidth: 0 }}><Logo size={32} round /><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>
+        <div onClick={() => newPage()} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
       </div></>}
     {EditBar}
     {ai && AiSheet}
