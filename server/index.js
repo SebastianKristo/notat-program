@@ -15,8 +15,12 @@ const UPDATER = process.env.UPDATER_URL || 'http://updater:8080';
 const BACKUP = process.env.BACKUP_URL || 'http://backup:8090';
 // Innstillinger som endres fra appen. Miljøvariablene er bare startverdier.
 const settings = {
-  ollama_enabled: 'true', ollama_url: process.env.OLLAMA_URL || '',
-  gemini_enabled: 'false', gemini_key: '', gemini_model: 'gemini-2.5-flash',
+  // KI-innstillingene gjelder bare denne Notat-serveren, uavhengig av andre Skjold-tjenester.
+  ollama_enabled: 'true', ollama_url: process.env.OLLAMA_URL || '', ollama_model: '',
+  // OpenAI-kompatibel lokal server (mlx_lm.server, LM Studio, oMLX …).
+  openai_enabled: process.env.OPENAI_COMPAT_URL ? 'true' : 'false', openai_url: process.env.OPENAI_COMPAT_URL || '', openai_key: '', openai_model: '',
+  // Tom gemini_model = nyeste Gemini Flash fra listen.
+  gemini_enabled: 'false', gemini_key: '', gemini_model: '',
   claude_enabled: 'false', claude_key: '', claude_model: 'claude-opus-5-5', claude_budget: '200',
   default_model: process.env.OLLAMA_DEFAULT_MODEL ? 'ollama:' + process.env.OLLAMA_DEFAULT_MODEL : '',
   fallback: 'ollama', private_local: 'true',
@@ -25,7 +29,7 @@ const settings = {
   whisper_url: process.env.WHISPER_URL || '', whisper_lang: 'no', ical_urls: '', workspace_name: 'Skjold Notat', allow_guests: 'false', allow_signup: process.env.ALLOW_SIGNUP === 'true' ? 'true' : 'false',
   oidc_name: 'Authentik', oidc_issuer: '', oidc_client_id: '', oidc_client_secret: '', oidc_auto_create: 'false', public_url: ''
 };
-const SECRET = new Set(['gemini_key', 'claude_key', 'smb_pass', 'bk_key', 'oidc_client_secret']);
+const SECRET = new Set(['gemini_key', 'claude_key', 'openai_key', 'smb_pass', 'bk_key', 'oidc_client_secret']);
 async function loadSettings() {
   for (const r of (await db.query('SELECT key, value FROM settings')).rows) if (r.key in settings) settings[r.key] = SECRET.has(r.key) ? decrypt(r.value) : r.value;
 }

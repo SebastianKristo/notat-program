@@ -72,7 +72,7 @@ Dette virker selv om `ALLOW_SIGNUP=false`, men bare til serveren har en administ
 administratoren under **Innstillinger → Personer** hvem som kan lage konto selv. Mac- og mobilappen spør først etter serveradressen.
 
 Alt annet gjøres i appen under **Innstillinger** (profilknappen / ⚙️):
-- **Skjold Notat AI:** Ollama (lokalt, f.eks. Mac mini), Google Gemini (gratis nivå) og Anthropic Claude (betalt, med månedsbudsjett). API-nøkler lagres kryptert med `MARG_SECRET`. Standardmodell, reserve til Ollama hvis en skytjeneste feiler, og «hold private sider lokalt». Ollama må lytte på nettverket: `launchctl setenv OLLAMA_HOST 0.0.0.0`.
+- **Skjold Notat AI:** lokal KI med Ollama (f.eks. en Mac, der Ollama bruker MLX på Apple silicon) eller en OpenAI-kompatibel server (`mlx_lm.server`, LM Studio, oMLX; adresse som `http://192.168.1.20:8080/v1`, valgfri API-nøkkel), Google Gemini (gratis nivå; «Automatisk» velger nyeste Gemini Flash) og Anthropic Claude (betalt, med månedsbudsjett). Innstillingene gjelder bare denne Notat-serveren, så Notat kan bruke en annen KI-server enn Kalender og Skjold Lab. API-nøkler lagres kryptert med `MARG_SECRET`. Standardmodell, reserve til lokal KI hvis en skytjeneste feiler, og «hold private sider lokalt». Ollama må lytte på nettverket: `launchctl setenv OLLAMA_HOST 0.0.0.0`. Startverdier fra miljøet: `OLLAMA_URL`, `OPENAI_COMPAT_URL`.
 - **Sikkerhetskopi:** til en SMB-deling (NAS) med test, tidsplan, lagringstid, AES-256-kryptering, manuell backup og gjenoppretting.
 - **Serverapplikasjon:** viser versjon og nye endringer, og «Oppdater server» henter siste kode og bygger tjenestene på nytt.
 - **Revisjonslogg:** innlogginger, AI-bruk, backup og endringer i innstillinger.
