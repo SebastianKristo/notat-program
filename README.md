@@ -82,6 +82,11 @@ Alt annet gjøres i appen under **Innstillinger** (profilknappen / ⚙️):
 - **Skjold Notat MCP:** API-nøkler og MCP-endepunkt på `/api/mcp` for Claude og andre klienter.
 - **Tilkoblinger:** webhooks med HMAC-signatur når sider endres.
 - **E-post og kalender:** ICS-abonnement som vises i Kalender.
+- **Synk med Skjold Kalender** (Skjoldlab, `server/kalender.js`): datoene i databasene vises som kalenderen «Notat» i Skjold Kalender,
+  og hendelsene fra Skjold Kalender vises under Kalender i Notat. Toveis: endrer du tittel eller dato på en Notat-rad i Kalender,
+  endres raden her, og du kan lage, endre og slette Kalender-hendelser fra Notat. Oppsett under Innstillinger → E-post og kalender:
+  lag «Nøkkel for Skjold Kalender» (gjelder bare `/api/kalender/notat/*`) og lim inn adressen til Skjoldlab og nøkkelen fra Skjold Kalender.
+  En database kan holdes utenfor med «Vis datoene i Skjold Kalender» i visningsvalgene. Lokale adresser må en administrator legge inn første gang.
 - **Import/eksport:** Notion-ZIP, Notion API, Obsidian-hvelv, Markdown og JSON inn; Markdown-ZIP, JSON og PDF ut.
 - **Deling:** inviter andre på serveren til en side (kan lese / kan redigere). Den vises under «Delt med meg» hos dem, og endringer lagres rett på eierens side.
 - **SSO:** OpenID Connect (Authentik, Keycloak, Google …) under Innstillinger → Sikkerhet. Redirect-adresse: `<server>/api/sso/callback`.
