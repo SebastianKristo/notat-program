@@ -9,6 +9,7 @@ import { createCollab } from './collab.js';
 import { createSkjoldCloud, dbStore, dbMembers } from './skjold.js';
 import { lagAppvelger } from './appvelger.js';
 import { createSetup } from './setup.js';
+import { createKalender } from './kalender.js';
 
 const PORT = +process.env.PORT || 3000;
 const UPDATER = process.env.UPDATER_URL || 'http://updater:8080';
@@ -22,7 +23,7 @@ const settings = {
   fallback: 'ollama', private_local: 'true',
   smb_host: '', smb_path: 'marg', smb_user: '', smb_pass: '', smb_domain: 'WORKGROUP', smb_version: 'SMB3',
   bk_schedule: 'nightly', bk_keep: '30', bk_encrypt: 'true', bk_key: '',
-  whisper_url: process.env.WHISPER_URL || '', whisper_lang: 'no', ical_urls: '', workspace_name: 'Skjold Notat', allow_guests: 'false', allow_signup: process.env.ALLOW_SIGNUP === 'true' ? 'true' : 'false',
+  whisper_url: process.env.WHISPER_URL || '', whisper_lang: 'no', ical_urls: '', kalender_hosts: '', workspace_name: 'Skjold Notat', allow_guests: 'false', allow_signup: process.env.ALLOW_SIGNUP === 'true' ? 'true' : 'false',
   oidc_name: 'Authentik', oidc_issuer: '', oidc_client_id: '', oidc_client_secret: '', oidc_auto_create: 'false', public_url: ''
 };
 const SECRET = new Set(['gemini_key', 'claude_key', 'smb_pass', 'bk_key', 'oidc_client_secret']);
@@ -258,6 +259,8 @@ const collab = createCollab({ db, send, readJson, audit, isAdmin, ssoRole: setup
 Object.assign(routes, collab.routes);
 collab.publicKeys.forEach(k => PUBLIC.add(k));
 Object.assign(routes, setup.routes);
+// Synk med Skjold Kalender (Skjoldlab): kalender.js
+Object.assign(routes, createKalender({ db, send, readJson, audit, isAdmin, saveWs: features.saveWs, workspace: features.workspace, encrypt, decrypt, settings, saveSetting }).routes);
 setup.publicKeys.forEach(k => PUBLIC.add(k));
 
 http.createServer(async (req, res) => {
