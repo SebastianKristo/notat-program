@@ -1069,58 +1069,76 @@ export default function App() {
   const download = (name, text, type = 'text/markdown') => saveFile(new Blob([text], { type }), name);
   const words = p => (p.blocks || []).reduce((n, b) => n + ((b.text || '') + ' ' + (b.body || '')).split(/\s+/).filter(Boolean).length, 0);
   const closeMenu = () => { setMenu(false); setPmSub(null); setPmQ(''); };
+  // Glassmeny: gjennomsiktig glass med fjær inn fra ···-knappen, snarveier øverst og linjeikoner i samme strek (styles.css → .glass-meny)
   const PageMenu = () => { const p = page, id = pageId, shared = id.startsWith('s:');
-    const tog = on => <span style={{ marginLeft: 'auto', position: 'relative', width: 30, height: 18, borderRadius: 9, background: on ? 'var(--accent)' : 'var(--s7)', flex: 'none' }}><span style={{ position: 'absolute', top: 2, left: on ? 14 : 2, width: 14, height: 14, borderRadius: '50%', background: '#fff' }} /></span>;
+    const ic = I => <I size={wide ? 17 : 19} />;
+    const tog = on => <span aria-hidden style={{ marginLeft: 'auto', position: 'relative', width: wide ? 32 : 40, height: wide ? 19 : 24, borderRadius: 12, background: on ? 'var(--accent)' : 'var(--gm-pill)', boxShadow: on ? 'none' : 'inset 0 0 0 1px var(--gm-sep)', flex: 'none', transition: 'background 180ms' }}><span style={{ position: 'absolute', top: 2, left: on ? (wide ? 15 : 18) : 2, width: wide ? 15 : 20, height: wide ? 15 : 20, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left 260ms var(--fjær)' }} /></span>;
+    const favorite = () => { updPage(id, x => ({ ...x, fav: !x.fav })); showToast(p.fav ? 'Fjernet fra favoritter' : 'Lagt til i favoritter'); };
+    // Snarveiene øverst: ikon over tekst. [kort navn, ikon, handling, holdes åpen]
+    const quick = [
+      ['Favoritt', <Icon.star size={22} on={!!p.fav} />, favorite, true],
+      ['Kopier lenke', <Icon.link size={22} />, () => copyLink(id)],
+      ['Del', <Icon.share2 size={22} />, () => setModal({ type: 'share' })]
+    ];
+    // Radene: [navn, ikon, handling, '›' (undermeny) eller bryter, holdes åpen]. null = skillelinje.
     const main = [
-      ['Kopier lenke', <Icon.link size={16} />, () => copyLink(id)],
-      ['Kopier sideinnhold', '⎘', () => { navigator.clipboard?.writeText((p.title || '') + '\n\n' + pageText(p)); showToast('Innholdet er kopiert'); }],
-      ...(shared ? [] : [['Dupliser', '⧉', () => duplicate(id)], ['Flytt til', '↪', () => setModal({ type: 'move', id })]]),
-      ['Versjonshistorikk', '🕘', () => setModal({ type: 'history' })],
-      ['Oppdateringer og analyser', '◔', () => setModal({ type: 'analytics' })], null,
-      ['Utseende og oppsett', 'Aa', () => setPmSub('look'), '›'],
-      ['Bruk med KI', '✦', () => setPmSub('ki'), '›'], null,
-      ['Lås side', <Icon.lock size={15} />, () => { updPage(id, x => ({ ...x, locked: !x.locked })); showToast(p.locked ? 'Siden er låst opp' : 'Siden er låst'); }, tog(!!p.locked), true],
-      ...(p.db || p.shared ? [] : [['Flytt til papirkurven', <Icon.trash size={16} />, () => deletePage(id)]]), null,
-      ['Mer', '⋯', () => setPmSub('more'), '›']
+      ['Kopier sideinnhold', ic(Icon.copy), () => { navigator.clipboard?.writeText((p.title || '') + '\n\n' + pageText(p)); showToast('Innholdet er kopiert'); }],
+      ...(shared ? [] : [['Dupliser', ic(Icon.dup), () => duplicate(id)], ['Flytt til', ic(Icon.move), () => setModal({ type: 'move', id })]]),
+      ['Versjonshistorikk', ic(Icon.history), () => setModal({ type: 'history' })],
+      ['Oppdateringer og analyser', ic(Icon.chart), () => setModal({ type: 'analytics' })], null,
+      ['Utseende og oppsett', ic(Icon.sliders), () => setPmSub('look'), '›'],
+      ['Bruk med KI', ic(Icon.sparkle), () => setPmSub('ki'), '›'], null,
+      ['Lås side', ic(Icon.lock), () => { updPage(id, x => ({ ...x, locked: !x.locked })); showToast(p.locked ? 'Siden er låst opp' : 'Siden er låst'); }, tog(!!p.locked), true],
+      ['Mer', ic(Icon.dots), () => setPmSub('more'), '›'],
+      ...(p.db || p.shared ? [] : [null, ['Flytt til papirkurven', ic(Icon.trash), () => deletePage(id)]])
     ];
     const look = [
-      ['Liten tekst', 'a', () => updPage(id, x => ({ ...x, small: !x.small })), tog(!!p.small), true],
-      ['Full bredde', '↔', () => updPage(id, x => ({ ...x, fullWidth: !(x.fullWidth ?? prefs.fullWidth) })), tog(!!full), true],
-      [p.fav ? 'Fjern fra favoritter' : 'Legg til i favoritter', <Icon.star size={16} />, () => updPage(id, x => ({ ...x, fav: !x.fav }))]
+      ['Liten tekst', ic(Icon.textSize), () => updPage(id, x => ({ ...x, small: !x.small })), tog(!!p.small), true],
+      ['Full bredde', ic(Icon.width), () => updPage(id, x => ({ ...x, fullWidth: !(x.fullWidth ?? prefs.fullWidth) })), tog(!!full), true],
+      [p.fav ? 'Fjern fra favoritter' : 'Legg til i favoritter', <Icon.star size={wide ? 17 : 19} />, () => updPage(id, x => ({ ...x, fav: !x.fav }))]
     ];
-    const ki = [['Spør KI om siden', '✦', () => setAi(true)], ['Oppsummer siden', '≡', () => ask('Oppsummer denne siden')],
-      [p.private ? 'Tillat skytjenester for siden' : 'Bare lokal KI for siden', '🔒', () => { updPage(id, x => ({ ...x, private: !x.private })); showToast(p.private ? 'Ikke lenger privat' : 'Privat · sendes aldri til Gemini eller Claude'); }]];
+    const ki = [['Spør KI om siden', ic(Icon.sparkle), () => setAi(true)], ['Oppsummer siden', ic(Icon.lines), () => ask('Oppsummer denne siden')],
+      [p.private ? 'Tillat skytjenester for siden' : 'Bare lokal KI for siden', ic(Icon.shield), () => { updPage(id, x => ({ ...x, private: !x.private })); showToast(p.private ? 'Ikke lenger privat' : 'Privat · sendes aldri til Gemini eller Claude'); }]];
     const more = [
-      ...(wide ? [['Åpne i ny fane', '⧉', () => open(id, 'tab')], ['Åpne i nytt vindu', '⬈', () => openWindow(id)]] : []),
-      [p.wiki ? 'Fjern wiki-merke' : 'Gjør om til wiki', '✓', () => updPage(id, x => ({ ...x, wiki: !x.wiki }))],
-      ['Lagre som mal', '▤', () => saveTemplate(id)],
-      ['Importer', <Icon.download size={16} />, () => { setSettingsTab('import'); setSettings(true); }],
-      ['Eksporter som Markdown', '⇩', () => download((p.title || 'side').replace(/[\\/:*?"<>|]+/g, '-') + '.md', pageToMd(p, pages))],
-      ['Eksporter som PDF', '⇩', () => printPages([p], fileUrl, pages, { pdf: true }) || showToast('Tillat popup-vinduer for å skrive ut')],
-      ['Send som e-post', '✉', () => { location.href = `mailto:?subject=${encodeURIComponent(p.title || 'Notat')}&body=${encodeURIComponent(pageText(p).slice(0, 1800))}`; }],
-      ...(shared ? [] : [['Legg i Skjold Drive', '⇪', () => leggIDrive(id)]]),
-      ...(!p.parent || shared ? [] : [['Flytt til toppnivå', '⤒', () => setParent(id, null)]])
+      ...(wide ? [['Åpne i ny fane', ic(Icon.newTab), () => open(id, 'tab')], ['Åpne i nytt vindu', ic(Icon.window), () => openWindow(id)]] : []),
+      [p.wiki ? 'Fjern wiki-merke' : 'Gjør om til wiki', ic(Icon.book), () => updPage(id, x => ({ ...x, wiki: !x.wiki }))],
+      ['Lagre som mal', ic(Icon.template), () => saveTemplate(id)], null,
+      ['Importer', ic(Icon.download), () => { setSettingsTab('import'); setSettings(true); }],
+      ['Eksporter som Markdown', ic(Icon.upload), () => download((p.title || 'side').replace(/[\\/:*?"<>|]+/g, '-') + '.md', pageToMd(p, pages))],
+      ['Eksporter som PDF', ic(Icon.upload), () => printPages([p], fileUrl, pages, { pdf: true }) || showToast('Tillat popup-vinduer for å skrive ut')],
+      ['Send som e-post', ic(Icon.mail), () => { location.href = `mailto:?subject=${encodeURIComponent(p.title || 'Notat')}&body=${encodeURIComponent(pageText(p).slice(0, 1800))}`; }],
+      ...(shared ? [] : [['Legg i Skjold Drive', ic(Icon.cloud), () => leggIDrive(id)]]),
+      ...(!p.parent || shared ? [] : [['Flytt til toppnivå', ic(Icon.toTop), () => setParent(id, null)]])
     ];
-    const all = [...main, ...look, ...ki, ...more].filter(a => a && a[3] !== '›');
+    // Søket finner alt, også snarveiene og radene i undermenyene
+    const all = [['Kopier lenke', ic(Icon.link), () => copyLink(id)], ['Del og publiser', ic(Icon.share2), () => setModal({ type: 'share' })], ...main, ...look, ...ki, ...more].filter(a => a && a[3] !== '›');
     const ql = pmQ.trim().toLowerCase();
     const list = ql ? all.filter(a => a[0].toLowerCase().includes(ql)) : pmSub === 'look' ? look : pmSub === 'ki' ? ki : pmSub === 'more' ? more : main;
-    const row = (a, k) => a ? <div key={k} className="press" onClick={() => { a[2](); if (!a[4] && a[3] !== '›') closeMenu(); }} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: wide ? '6px 9px' : '11px 12px', borderRadius: 7, cursor: 'pointer', fontSize: wide ? 14 : 16, color: a[0] === 'Flytt til papirkurven' ? 'var(--red-fg)' : 'var(--text)' }}>
-      <span style={{ width: 18, display: 'grid', placeItems: 'center', color: 'var(--muted)', fontSize: 13.5, flex: 'none' }}>{a[1]}</span><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a[0]}</span>
-      {typeof a[3] === 'string' ? <span style={{ marginLeft: 'auto', color: 'var(--faint)' }}>{a[3]}</span> : a[3]}</div> : <div key={k} style={{ height: 1, background: 'var(--line2)', margin: '5px 4px' }} />;
+    const red = a => a[0] === 'Flytt til papirkurven';
+    const row = (a, k) => a ? <div key={k} role={a[3] && a[3] !== '›' ? 'menuitemcheckbox' : 'menuitem'} className="press gm-rad" onClick={() => { a[2](); if (!a[4] && a[3] !== '›') closeMenu(); }}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: wide ? 34 : 46, padding: wide ? '0 12px' : '0 14px', borderRadius: wide ? 12 : 18, fontSize: wide ? 14 : 16.5, color: red(a) ? 'var(--red-fg)' : 'var(--text)' }}>
+      <span style={{ width: 22, display: 'grid', placeItems: 'center', color: red(a) ? 'var(--red-fg)' : 'var(--gm-ikon)', flex: 'none' }}>{a[1]}</span>
+      <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a[0]}</span>
+      {a[3] === '›' ? <span style={{ display: 'flex', color: 'var(--faint)' }}><Icon.chevron size={wide ? 12 : 14} /></span> : a[3]}</div> : <div key={k} className="gm-sep" />;
     return <><div onClick={closeMenu} style={{ position: 'fixed', inset: 0, zIndex: 11 }} />
-      <div className="anim-pop" style={{ ...menuBox, transformOrigin: 'top right', position: 'absolute', zIndex: 12, right: 12, top: wide ? 42 : 'calc(64px + env(safe-area-inset-top))', width: 290, padding: 6, maxHeight: wide ? 'calc(100% - 56px)' : '75vh', overflow: 'auto' }}>
-        {pmSub && !ql ? <div className="press" onClick={() => setPmSub(null)} style={{ padding: '6px 9px', borderRadius: 7, cursor: 'pointer', fontSize: 13, color: 'var(--muted)' }}>‹ {{ look: 'Utseende og oppsett', ki: 'Bruk med KI', more: 'Mer' }[pmSub]}</div>
-          : <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 32, borderRadius: 8, background: 'var(--s0)', boxShadow: 'inset 0 0 0 1px var(--accent)', padding: '0 9px', marginBottom: 4 }}><Icon.search size={15} />
-            <input autoFocus={wide} value={pmQ} onChange={e => setPmQ(e.target.value)} placeholder="Søk etter handlinger …" style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: 13.5 }} /></div>}
-        {pmSub === 'look' && !ql && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6, padding: '4px 4px 8px' }}>
-          {[['', 'Standard', 'var(--font)'], ['serif', 'Serif', '"Iowan Old Style", Georgia, serif'], ['mono', 'Mono', 'var(--mono)']].map(([k, l, f]) => <div key={k} onClick={() => updPage(pageId, x => ({ ...x, font: k || undefined }))} style={{ textAlign: 'center', padding: '8px 0 6px', borderRadius: 9, cursor: 'pointer', background: (p.font || '') === k ? 'var(--accent-bg)' : 'var(--s3)', boxShadow: (p.font || '') === k ? 'inset 0 0 0 1px var(--accent)' : 'none' }}>
+      <div role="menu" aria-label="Valg for siden" className="glass-meny" style={{ position: 'absolute', zIndex: 12, right: wide ? 12 : 14, top: wide ? 42 : 'calc(54px + env(safe-area-inset-top))', width: wide ? 284 : 'min(316px, calc(100vw - 28px))', boxSizing: 'border-box', maxHeight: wide ? 'calc(100% - 56px)' : 'calc(100% - 72px - env(safe-area-inset-top))', overflow: 'auto' }}>
+        {pmSub && !ql ? <><div role="menuitem" className="press gm-rad" onClick={() => setPmSub(null)} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: wide ? 34 : 44, padding: wide ? '0 10px' : '0 12px', borderRadius: wide ? 12 : 18, fontSize: wide ? 14 : 16, fontWeight: 600, color: 'var(--text)' }}>
+            <span style={{ display: 'flex', color: 'var(--gm-ikon)' }}><Icon.chevronLeft size={wide ? 14 : 16} /></span>{{ look: 'Utseende og oppsett', ki: 'Bruk med KI', more: 'Mer' }[pmSub]}</div><div className="gm-sep" /></>
+          : <label className="gm-sok" style={{ display: 'flex', alignItems: 'center', gap: 8, height: wide ? 32 : 38, borderRadius: 999, background: 'var(--gm-pill)', padding: '0 13px', margin: '0 0 8px', color: 'var(--muted)', transition: 'box-shadow 150ms' }}><Icon.search size={wide ? 15 : 17} />
+            <input autoFocus={wide} value={pmQ} onChange={e => setPmQ(e.target.value)} placeholder="Søk etter handlinger …" aria-label="Søk etter handlinger" style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--text)', font: 'inherit', fontSize: wide ? 13.5 : 16 }} /></label>}
+        {!pmSub && !ql && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 6 }}>
+          {quick.map(([l, i, f, keep]) => <div key={l} role="menuitem" aria-pressed={l === 'Favoritt' ? !!p.fav : undefined} className="press gm-snar" onClick={() => { f(); if (!keep) closeMenu(); }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: wide ? '9px 4px 7px' : '12px 4px 9px', borderRadius: wide ? 14 : 18, background: 'var(--gm-pill)', color: l === 'Favoritt' && p.fav ? 'var(--accent-fg)' : 'var(--text)' }}>
+            <span style={{ display: 'flex', color: l === 'Favoritt' && p.fav ? 'var(--accent)' : 'var(--gm-ikon)' }}>{i}</span>
+            <span style={{ fontSize: wide ? 11.5 : 12.5, fontWeight: 500, whiteSpace: 'nowrap' }}>{l}</span></div>)}</div>}
+        {pmSub === 'look' && !ql && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6, padding: '4px 2px 8px' }}>
+          {[['', 'Standard', 'var(--font)'], ['serif', 'Serif', '"Iowan Old Style", Georgia, serif'], ['mono', 'Mono', 'var(--mono)']].map(([k, l, f]) => <div key={k} className="press gm-snar" onClick={() => updPage(pageId, x => ({ ...x, font: k || undefined }))} style={{ textAlign: 'center', padding: '8px 0 6px', borderRadius: 16, background: (p.font || '') === k ? 'var(--accent-bg)' : 'var(--gm-pill)', boxShadow: (p.font || '') === k ? 'inset 0 0 0 1px var(--accent)' : 'none' }}>
             <div style={{ fontFamily: f, fontSize: 22, lineHeight: 1.2, color: (p.font || '') === k ? 'var(--accent-fg)' : 'var(--text)' }}>Ag</div><div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{l}</div></div>)}</div>}
         {list.map(row)}
-        {!list.length && <div style={{ fontSize: 13, color: 'var(--muted)', padding: 9 }}>Ingen treff</div>}
-        {!pmSub && !ql && <div style={{ fontSize: 12, color: 'var(--faint)', padding: '8px 9px 4px', boxShadow: 'inset 0 1px 0 var(--line2)', marginTop: 5, lineHeight: 1.6 }}>
-          <div>Sist redigert</div>
-          {p.t && <div style={{ color: 'var(--muted)' }}>{new Date(p.t).toLocaleString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>}
-          <div>{words(p)} ord</div></div>}
+        {!list.length && <div style={{ fontSize: 14, color: 'var(--muted)', padding: '10px 14px' }}>Ingen treff</div>}
+        {!pmSub && !ql && <><div className="gm-sep" /><div style={{ fontSize: 12, color: 'var(--faint)', padding: '6px 14px 6px', lineHeight: 1.55 }}>
+          <div>Sist redigert{p.t ? ' ' + new Date(p.t).toLocaleString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</div>
+          <div>{words(p)} ord</div></div></>}
       </div></>; };
 
   const meetingDone = r => {
