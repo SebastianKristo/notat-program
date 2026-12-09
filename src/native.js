@@ -121,6 +121,10 @@ export async function setStatusBar(light) {
       await StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
     }
   } catch { /* eldre app uten tillegget */ }
+  // iPhone/iPad: samme farge bak appvisningen (synes bak tastaturet og i de runde hjørnene på det).
+  // scripts/native-app.py setter en farge som følger systemet; denne retter den når temaet i appen er valgt for hånd.
+  // Samme som --bg for iPhone/iPad i styles.css.
+  if (platform() === 'ios') Utskrift.bakgrunn({ farge: light ? '#ffffff' : '#1f1f1f' }).catch(() => { /* eldre app */ });
 }
 
 // ---------- Utskrift og PDF på mobil ----------

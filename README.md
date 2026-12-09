@@ -18,7 +18,7 @@ lages bare fra standardgrenen og fra tagger (`v*`).
 ## Appene
 
 - **iPhone, iPad og Android** (Capacitor): `npx cap add android|ios`, så `python3 scripts/native-app.py android|ios`
-  (http til egen server, norsk systemspråk på iOS, `skjoldnotat://` tilbake etter «Logg inn med Skjold», tastatur og statuslinje).
+  (http til egen server, norsk systemspråk på iOS, `skjoldnotat://` tilbake etter «Logg inn med Skjold», tastatur og statuslinje, og appens bakgrunn bak tastaturet i lyst og mørkt tema).
   `src/native.js` tar seg av statuslinjen (lys/mørk), tilbake-knappen på Android (lukker menyer først), lenker i nettleseren og tastaturet.
   På telefon er det en verktøylinje over tastaturet (blokk, gjør om til, blokkmeny, lenke, matte, flytt opp/ned), og /-menyen ligger over tastaturet.
   Utskrift og PDF går via systemets utskriftsvindu (`native/utskrift`, et lite eget Capacitor-tillegg). Eksport av filer åpner delingsarket.
