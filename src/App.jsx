@@ -206,7 +206,7 @@ export default function App() {
     fetch(data.server.replace(/\/$/, '') + '/api/models', { headers: sync.authHeader }).then(r => r.ok ? r.json() : null)
       .then(m => { if (m?.models) setModels(['', ...m.models]); }).catch(() => {});
   }, [sync.auth.token, data.server]);
-  const modelLabel = m => m ? m.split(':').slice(1).join(':') + ' · ' + { ollama: 'Ollama', gemini: 'Gemini', claude: 'Claude' }[m.split(':')[0]] : 'Standardmodell';
+  const modelLabel = m => m ? m.split(':').slice(1).join(':') + ' · ' + { ollama: 'Ollama', openai: 'Lokal', gemini: 'Gemini', claude: 'Claude' }[m.split(':')[0]] : 'Standardmodell';
   const [exp, setExp] = useState({});          // åpne noder i sidetreet
   const [ctxMenu, setCtxMenu] = useState(null); // { id, x, y }
   const [renaming, setRenaming] = useState(null);
