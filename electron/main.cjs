@@ -7,7 +7,7 @@ const fs = require('fs');
 app.setPath('userData', path.join(app.getPath('appData'), 'Marg'));
 app.setName('Skjold Notat');
 
-const BG = '#0b0b0c';
+const BG = '#191919';
 const INDEX = path.join(__dirname, '..', 'dist', 'index.html');
 const isOwn = url => url.startsWith('file:') || url === 'about:blank';
 
