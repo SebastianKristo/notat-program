@@ -10,6 +10,7 @@ Android:
   og navigasjonslinjen er mørk som appen.
 
 iOS (iPhone og iPad):
+- Kort navn under ikonet: «Notater» (Android får det fra appName i capacitor.config.json ved «cap add»).
 - Norsk som utviklingsspråk, så systemets menyer og dialoger (kopier/lim inn, utskrift, deling) er på norsk.
 - skjoldnotat:// som over.
 - iPad: alle retninger og delt skjerm (UIRequiresFullScreen = false).
@@ -80,7 +81,8 @@ def ios():
     d['CFBundleDevelopmentRegion'] = 'nb'
     d['CFBundleLocalizations'] = ['nb']
     d['CFBundleAllowMixedLocalizations'] = True
-    d['CFBundleDisplayName'] = 'Skjold Notat'
+    # Kort navn under ikonet (som appName i capacitor.config.json). Appen heter fortsatt Skjold Notat i App Store og inne i appen.
+    d['CFBundleDisplayName'] = 'Notater'
     d['UIRequiresFullScreen'] = False
     d['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoads': True}
     types = [t for t in d.get('CFBundleURLTypes', []) if SCHEME not in t.get('CFBundleURLSchemes', [])]
