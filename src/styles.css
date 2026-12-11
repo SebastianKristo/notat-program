@@ -76,6 +76,8 @@ body { color: var(--text); font-family: var(--font); caret-color: var(--accent);
 :root[data-app] .press:active:not(.trykkes) { background: transparent !important; }
 :root[data-app] .press.trykkes { background: var(--press) !important; }
 .editable:empty::before { content: attr(data-ph); color: var(--faint); pointer-events: none; }
+/* Vanlige tekstlinjer viser hjelpeteksten bare på linjen du skriver i (ikke på alle tomme linjer). */
+.editable.ph-fokus:empty:not(:focus)::before { content: none; }
 /* /-menyen: svakt hint etter «/» til du begynner å filtrere */
 .blk[data-slash=tom] .editable::after { content: 'Skriv for å filtrere …'; color: var(--faint); margin-left: 6px; pointer-events: none; }
 .editable { word-break: break-word; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
