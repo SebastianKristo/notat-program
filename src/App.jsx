@@ -26,6 +26,7 @@ import { driveAdresse, huskDrive, rensAdresse, godkjentDrive, godkjennDrive, les
 import AuthGate from './Auth.jsx';
 import { initTrykk } from './haptikk.js';
 import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight } from './native.js';
+import { useGlass } from './glass.js';
 
 const KEY = 'marg:v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
@@ -259,6 +260,9 @@ export default function App() {
   const iconRef = useRef();
   const vp = useViewport();                        // tastaturet (mobil)
   const edit = useEditingFocus();                  // blokken med markøren, og om tastaturet er i bruk
+  // Liquid Glass på iPhone/iPad (iOS 26): de faste knappene på mobil (src/glass.js). Fylles i mobilvisningen nederst.
+  const mobilRef = useRef(null), glassSpec = useRef({});
+  useGlass(mobilRef, glassSpec);
   useEffect(() => { initNative(); initTrykk(); }, []);
   // Mobil: linjen du skriver på skal ikke havne bak tastaturet, verktøylinjen eller /-menyen
   useEffect(() => {
@@ -1377,32 +1381,52 @@ export default function App() {
     <span style={{ flex: 1 }} />
     {barBtn('Ferdig', <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--accent-fg)' }}>Ferdig</span>, () => { setSlash(null); document.activeElement?.blur?.(); })}
   </div>;
-  return <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
+  // Handlingene til de faste knappene (brukes av web-knappene og glassknappene på iOS 26)
+  const tilHjem = () => { go({ screen: 'home' }); setMenu(false); };
+  const tilKal = () => { go({ screen: 'cal' }); setMenu(false); };
+  const tilInnboks = () => { go({ screen: 'inbox' }); setMenu(false); };
+  const tilSok = () => { setScreen('search'); setMenu(false); };
+  const sporAi = () => setAi(true);
+  const delSide = () => setModal({ type: 'share' });
+  const sideMeny = () => setMenu(m => !m);
+  const hjemTittel = { cal: 'Kalender', inbox: 'Innboks', trash: 'Papirkurv' }[screen] || 'Hjem';
+  glassSpec.current = {
+    hjem: { gruppe: 'topp', valgt: screen === 'home', deler: [{ symbol: 'house.fill', tekst: hjemTittel, fet: true, f: tilHjem }] },
+    ai: { gruppe: 'topp', deler: [{ symbol: 'bubble.left', etikett: 'Spør AI', f: sporAi }] },
+    kalender: { gruppe: 'topp', valgt: screen === 'cal', deler: [{ symbol: 'calendar', etikett: 'Kalender', f: tilKal }] },
+    innboks: { gruppe: 'topp', valgt: screen === 'inbox', prikk: unread > 0, deler: [{ symbol: 'tray', etikett: unread > 0 ? `Innboks, ${unread} uleste` : 'Innboks', f: tilInnboks }] },
+    tilbake: { gruppe: 'side', deler: [{ symbol: 'chevron.left', etikett: 'Tilbake', f: back }] },
+    sidevalg: { gruppe: 'side', deler: [{ id: 'sidevalg-del', symbol: 'square.and.arrow.up', etikett: 'Del', f: delSide }, { id: 'sidevalg-mer', symbol: 'ellipsis', etikett: 'Mer', f: sideMeny }] },
+    sok: { gruppe: 'bunn', deler: [{ symbol: 'magnifyingglass', etikett: 'Søk', f: tilSok }] },
+    spor: { gruppe: 'bunn', deler: [{ bilde: true, symbol: 'waveform', tekst: 'Spør AI', dempet: true, venstre: true, f: sporAi }] },
+    ny: { gruppe: 'bunn', deler: [{ symbol: 'square.and.pencil', etikett: 'Ny side', f: () => newPage() }] },
+  };
+  return <div ref={mobilRef} style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
     {!isPg && screen !== 'search' && <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '0 16px 6px', alignItems: 'center' }}>
       <div onClick={() => setSettings(true)} style={{ position: 'relative', width: 44, height: 44, flex: 'none', borderRadius: '50%', background: 'var(--m-avatar)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{sync.auth.token ? <MyAvatar email={sync.auth.email} size={40} bg="var(--m-avatar)" /> : <span style={{ borderRadius: 7, overflow: 'hidden', display: 'flex' }}><AppIcon variant={appIcon} size={26} /></span>}{sync.status !== 'synket' && sync.auth.token && <span style={{ position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: '50%', background: '#eb5757', boxShadow: '0 0 0 2px var(--bg)' }} />}</div>
-      <div onClick={() => { go({ screen: 'home' }); setMenu(false); }} style={{ flex: '1 1 auto', minWidth: 0, height: 44, borderRadius: 22, background: screen === 'home' ? 'var(--m-pill-on)' : 'var(--m-pill)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
-        <Icon.home /><span style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'nowrap' }}>{{ cal: 'Kalender', inbox: 'Innboks', trash: 'Papirkurv' }[screen] || 'Hjem'}</span></div>
-      {[['Spør AI', Icon.chat, () => setAi(true), false],
-        ['Kalender', Icon.cal, () => { go({ screen: 'cal' }); setMenu(false); }, screen === 'cal'],
-        ['Innboks', Icon.inbox, () => { go({ screen: 'inbox' }); setMenu(false); }, screen === 'inbox', unread > 0]].map(([l, Ic, f, on, prikk]) =>
-        <div key={l} role="button" aria-label={l} onClick={f} style={{ position: 'relative', width: 54, height: 44, flex: 'none', borderRadius: 22, background: on ? 'var(--m-pill-on)' : 'var(--m-pill)', color: 'var(--text2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+      <div data-glass="hjem" onClick={tilHjem} style={{ flex: '1 1 auto', minWidth: 0, height: 44, borderRadius: 22, background: screen === 'home' ? 'var(--m-pill-on)' : 'var(--m-pill)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+        <Icon.home /><span style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'nowrap' }}>{hjemTittel}</span></div>
+      {[['ai', 'Spør AI', Icon.chat, sporAi, false],
+        ['kalender', 'Kalender', Icon.cal, tilKal, screen === 'cal'],
+        ['innboks', 'Innboks', Icon.inbox, tilInnboks, screen === 'inbox', unread > 0]].map(([g, l, Ic, f, on, prikk]) =>
+        <div key={l} data-glass={g} role="button" aria-label={l} onClick={f} style={{ position: 'relative', width: 54, height: 44, flex: 'none', borderRadius: 22, background: on ? 'var(--m-pill-on)' : 'var(--m-pill)', color: 'var(--text2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
           <Ic size={22} />{prikk && <span style={{ position: 'absolute', top: 8, right: 13, width: 8, height: 8, borderRadius: '50%', background: '#eb5757' }} />}</div>)}
     </div>}
     {isPg && <div style={{ height: 52, flex: 'none' }} />}
     <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto', paddingBottom: edit.typing ? '60vh' : 140, overscrollBehavior: 'contain' }} onClick={() => slash !== null && setSlash(null)}><div key={isPg ? pageId : screen} className="anim-side">{content}</div></div>
     {isPg && <>
-      <div onClick={back} style={{ position: 'absolute', left: 16, top: 'env(safe-area-inset-top)', width: 44, height: 44, borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 5 }}><Icon.back /></div>
-      <div style={{ position: 'absolute', right: 16, top: 'env(safe-area-inset-top)', height: 44, borderRadius: 22, ...glass, display: 'flex', alignItems: 'center', gap: 16, padding: '0 16px', zIndex: 5 }}>
-        <span onClick={() => setModal({ type: 'share' })} style={{ cursor: 'pointer', display: 'flex' }}><Icon.share /></span>
-        <span onClick={() => setMenu(!menu)} style={{ cursor: 'pointer', letterSpacing: 2, fontSize: 18 }}>···</span></div>
+      <div data-glass="tilbake" onClick={back} style={{ position: 'absolute', left: 16, top: 'env(safe-area-inset-top)', width: 44, height: 44, borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 5 }}><Icon.back /></div>
+      <div data-glass="sidevalg" style={{ position: 'absolute', right: 16, top: 'env(safe-area-inset-top)', height: 44, borderRadius: 22, ...glass, display: 'flex', alignItems: 'center', gap: 16, padding: '0 16px', zIndex: 5 }}>
+        <span onClick={delSide} style={{ cursor: 'pointer', display: 'flex' }}><Icon.share /></span>
+        <span onClick={sideMeny} style={{ cursor: 'pointer', letterSpacing: 2, fontSize: 18 }}>···</span></div>
     </>}
     {menu && PageMenu()}
     {screen !== 'search' && !edit.typing && <>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150, background: 'linear-gradient(transparent,var(--bg))', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', left: 28, right: 28, bottom: 'max(12px, calc(env(safe-area-inset-bottom) - 6px))', display: 'flex', gap: 11 }}>
-        <div onClick={() => { setScreen('search'); setMenu(false); }} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
-        <div onClick={() => setAi(true)} style={{ flex: 1, height: 48, borderRadius: 24, ...glass, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', cursor: 'pointer', minWidth: 0 }}><Logo size={32} round /><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>
-        <div onClick={() => newPage()} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
+        <div data-glass="sok" onClick={tilSok} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
+        <div data-glass="spor" onClick={sporAi} style={{ flex: 1, height: 48, borderRadius: 24, ...glass, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', cursor: 'pointer', minWidth: 0 }}><span data-glass-bilde style={{ display: 'flex' }}><Logo size={32} round /></span><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>
+        <div data-glass="ny" onClick={() => newPage()} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
       </div></>}
     {EditBar}
     {ai && AiSheet}
