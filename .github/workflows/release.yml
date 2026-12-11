@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
       - run: npx cap add android && npx cap sync android
       - name: App icon
-        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b0b0c' --iconBackgroundColorDark '#0b0b0c'
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#fbfbf8' --iconBackgroundColorDark '#fbfbf8'
       - name: Alternative app icons
         run: python3 scripts/native-icons.py android
       - name: App settings (http to own server, skjoldnotat://, keyboard, status bar)
@@ -52,7 +52,7 @@ jobs:
       - run: npm run build
       - run: npx cap add ios && npx cap sync ios
       - name: App icon
-        run: npx capacitor-assets generate --ios --iconBackgroundColor '#0b0b0c'
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#fbfbf8'
       - name: Alternative app icons
         run: python3 scripts/native-icons.py ios
       - name: App settings (Norwegian, skjoldnotat://, iPad, http to own server, iOS 15)
