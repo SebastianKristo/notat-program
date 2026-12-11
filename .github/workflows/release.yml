@@ -46,6 +46,13 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
+      # Liquid Glass (native/glass) trenger iOS 26 SDK, altså Xcode 26. Finnes den ikke, brukes standard-Xcode,
+      # og appen viser CSS-knappene i stedet for glasset.
+      - name: Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate' | sort -V | tail -1 || true)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "Fant ikke Xcode 26, bruker standard"; fi
+          xcodebuild -version
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci

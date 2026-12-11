@@ -22,6 +22,9 @@ lages bare fra standardgrenen og fra tagger (`v*`).
   `src/native.js` tar seg av statuslinjen (lys/mørk), tilbake-knappen på Android (lukker menyer først), lenker i nettleseren og tastaturet.
   På telefon er det en verktøylinje over tastaturet (blokk, gjør om til, blokkmeny, lenke, matte, flytt opp/ned), og /-menyen ligger over tastaturet.
   Utskrift og PDF går via systemets utskriftsvindu (`native/utskrift`, et lite eget Capacitor-tillegg). Eksport av filer åpner delingsarket.
+  På iPhone og iPad med iOS 26 er de faste knappene på mobil (Hjem, Spør AI, kalender, innboks, søk, ny side, tilbake, del og ···)
+  ekte Liquid Glass: `native/glass` legger systemets glassknapper over appvisningen, styrt av `src/glass.js`. Eldre iOS bruker CSS-knappene.
+  iOS-bygget bruker Xcode 26 (iOS 26 SDK).
 - **Mac** (Electron, `electron/`): skjult tittellinje med trafikklysene i fanelinjen, norsk appmeny (⌘N ny side, ⌘K, ⌘F, ⌘P skriv ut,
   ⇧⌘E eksporter som PDF, ⌘, innstillinger), vinduet husker størrelse og plass, lenker åpnes i nettleseren, PDF med `printToPDF`.
 

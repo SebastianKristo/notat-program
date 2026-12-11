@@ -59,6 +59,8 @@
 #root { zoom: var(--zoom, 1); }
 html, body, #root { margin: 0; height: 100%; background: var(--bg); }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iPhone og iPad (iOS 26): knappen har en ekte glassknapp over seg (src/glass.js). Web-knappen beholder plassen, men synes ikke. */
+[data-glass-vist] { opacity: 0 !important; transition: none !important; }
 /* Mac-appen: plass til trafikklysene i fanelinjen, men ikke i fullskjerm (electron/preload.cjs) */
 :root { --trafikklys: 80px; }
 :root[data-fullskjerm] { --trafikklys: 8px; }
