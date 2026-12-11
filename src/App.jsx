@@ -95,6 +95,14 @@ function Editable({ text, onChange, style, placeholder, phFokus, onKeyDown, auto
     onKeyDown={onKeyDown} />;
 }
 // Hvor i råteksten markeringen står (start/slutt), for ⌘⇧E
+// Markørens plass i el.innerText (linjeskift som <br> teller som «\n», slik innerText gjør).
+const caretAt = el => { const s = window.getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) return null;
+  const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
+  const d = document.createElement('div'); d.appendChild(pre.cloneContents());
+  d.querySelectorAll('br').forEach(br => br.replaceWith('\n')); d.querySelectorAll('div,p').forEach((x, k) => { if (k || x.previousSibling) x.before('\n'); });
+  const a = d.textContent.length; return [a, a + r.toString().length]; };
+const caretStart = id => setTimeout(() => { const el = document.querySelector(`[data-bid="${id}"] .editable`); if (!el) return;
+  el.focus(); const r = document.createRange(); r.setStart(el, 0); r.collapse(true); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }, 40);
 const selOffsets = el => { const s = window.getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) { const n = el.innerText.length; return [n, n]; }
   const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
   const a = pre.toString().length; return [a, a + r.toString().length]; };
@@ -692,6 +700,15 @@ export default function App() {
       e.preventDefault();
       const cont = ['li', 'todo', 'ol'].includes(b.type) && b.text ? b.type : 'p';
       if (['li', 'todo', 'ol'].includes(b.type) && !b.text) { updBlock(i, { type: 'p' }); return; }
+      // Enter deler linjen der markøren står (som i Notion): teksten etter markøren flyttes til en ny blokk rett under.
+      const el = e.currentTarget, t = el.innerText, pos = caretAt(el);
+      if (pos && pos[1] < t.length) {
+        const [a, z] = pos, foer = t.slice(0, a).replace(/\n$/, ''), etter = t.slice(z).replace(/^\n/, ''), id = uid();
+        updBlock(i, { text: unview(foer, b.text) });
+        insertBlock(i + 1, { id, type: a === 0 ? b.type : cont, text: unview(etter, b.text), done: false });
+        if (a === 0) updBlock(i, { text: '', type: 'p' });
+        caretStart(id); return;
+      }
       insertBlock(i + 1, { id: uid(), type: cont, text: '', done: false });
     } else if (e.key === 'Backspace' && !e.currentTarget.innerText) {
       e.preventDefault();
