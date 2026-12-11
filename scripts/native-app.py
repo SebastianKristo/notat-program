@@ -27,7 +27,7 @@ Bruk: python3 scripts/native-app.py android|ios
 import os, plistlib, re, sys
 
 SCHEME = 'skjoldnotat'
-BG = '#0b0b0c'
+BG = '#191919'
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -140,10 +140,10 @@ class SkjoldSceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 // Skjold Notat: bakgrunnen bak appvisningen. Med tastaturet i «native»-modus krymper WKWebView, og det som ligger bak
-// (vinduet) synes rundt de runde hjørnene på tastaturet. Samme farge som --bg i appen: #1f1f1f i mørkt, hvit i lyst.
+// (vinduet) synes rundt de runde hjørnene på tastaturet. Samme farge som --bg i appen: #191919 i mørkt, hvit i lyst.
 enum SkjoldBakgrunn {
     static let farge = UIColor { trekk in
-        trekk.userInterfaceStyle == .dark ? UIColor(red: 0x1f / 255.0, green: 0x1f / 255.0, blue: 0x1f / 255.0, alpha: 1) : .white
+        trekk.userInterfaceStyle == .dark ? UIColor(red: 0x19 / 255.0, green: 0x19 / 255.0, blue: 0x19 / 255.0, alpha: 1) : .white
     }
 
     static func mal(_ vindu: UIWindow?, _ farge: UIColor = SkjoldBakgrunn.farge) {
