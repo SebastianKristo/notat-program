@@ -27,10 +27,13 @@ import AuthGate from './Auth.jsx';
 import { initTrykk } from './haptikk.js';
 import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight } from './native.js';
 import { useGlass } from './glass.js';
+import Feilgrense, { Vis } from './Feilgrense.jsx';
+import { kommentarerPa, erKommentar } from './kommentarer.mjs';
 
 const KEY = 'marg:v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
-const withIds = d => { Object.values(d.pages).forEach(p => (p.blocks || []).forEach(b => { if (!b.id) b.id = uid(); })); return d; };
+// Tomme blokker (null) fra eldre data fjernes, ellers krasjer appen ved oppstart
+const withIds = d => { Object.values(d.pages || {}).forEach(p => { if (!p) return; if (Array.isArray(p.blocks)) p.blocks = p.blocks.filter(Boolean); (p.blocks || []).forEach(b => { if (!b.id) b.id = uid(); }); }); return d; };
 const seedInbox = () => INBOX.map((n, i) => ({ ...n, key: 'seed' + i, read: !n.unread }));
 // Fyller inn felt som er lagt til i nyere versjoner
 const migrate = d => migrateLinksIn(migrateDatabases({
@@ -197,7 +200,8 @@ export default function App() {
   const [slash, setSlash] = useState(null);
   const [settings, setSettings] = useState(false);
   const tt = useRef(); const msgRef = useRef();
-  const sync = useSync(data, setData);
+  // Data fra serveren går gjennom samme oppgradering som data fra enheten (nye felt, blokk-id-er)
+  const sync = useSync(data, setData, d => withIds(migrate(d)));
   useEffect(() => { if (!sync.auth.token) { setSettings(false); setSettingsTab(null); } }, [sync.auth.token]);   // lukk innstillingene ved utlogging
   configureApi(data.server, sync.authHeader);
   // Filnøkkelen til bilder og vedlegg (signerte adresser, se api.js). Hentes ved innlogging og fornyes før den går ut.
@@ -263,6 +267,7 @@ export default function App() {
   const [deadLink, setDeadLink] = useState(null); // { id, i, field, at } for en lenke til en slettet side
   const [mathEd, setMathEd] = useState(null);      // { i, start, end, display, tex, at, block }
   const [commentQuote, setCommentQuote] = useState('');
+  const [commentFokus, setCommentFokus] = useState(null);   // kommentaren som skal vises (fra innboksen)
   const [palette, setPalette] = useState(false);
   const [pmSub, setPmSub] = useState(null), [pmQ, setPmQ] = useState('');
   const appIcon = data.appIcon || 'b';
@@ -936,7 +941,7 @@ export default function App() {
       {!locked && <div className="head-actions" style={{ display: 'flex', gap: 2, marginBottom: 4, minHeight: 28, flexWrap: 'wrap', fontFamily: 'var(--font)' }}>
         {page.icon === 'doc' && <span className="press" onClick={() => setPicker({ id: pageId, inline: true })} style={ghost}>☺ Legg til ikon</span>}
         {!page.cover && <span className="press" onClick={() => updPage(pageId, p => ({ ...p, cover: 'linear-gradient(135deg,#3a2a10,#d9a441)' }))} style={ghost}>🖼 Legg til forsidebilde</span>}
-        <span className="press" onClick={() => setComments(true)} style={ghost}>💬 {(page.comments || []).filter(c => !c.resolved).length ? `${(page.comments || []).filter(c => !c.resolved).length} kommentarer` : 'Legg til en kommentar'}</span>
+        <span className="press" onClick={() => setComments(true)} style={ghost}>💬 {(n => n ? `${n} ${n === 1 ? 'kommentar' : 'kommentarer'}` : 'Legg til en kommentar')(kommentarerPa(page).filter(c => !c.resolved).length)}</span>
       </div>}
       {picker?.inline && picker.id === pageId && <EmojiPicker custom={data.customEmoji || []} style={{ left: 0, top: page.cover ? 40 : 130 }} onClose={() => setPicker(null)} onPick={e => { updPage(pageId, p => ({ ...p, icon: e })); setPicker(null); }} onRemove={() => { updPage(pageId, p => ({ ...p, icon: 'doc' })); setPicker(null); }} />}
     </div>
@@ -949,7 +954,7 @@ export default function App() {
     <Editable readOnly={locked} text={page.title} placeholder={page.rowOf ? 'Uten tittel' : 'Ny side'} autoFocus={focus === 'title'} style={{ fontSize: wide ? 'clamp(30px, 3.2vw, 40px)' : 30, fontWeight: 700, lineHeight: 1.2, marginBottom: 12 }}
       onChange={t => updPage(pageId, p => ({ ...p, title: t }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const b = page.blocks[0]; if (b) { const id = b.id || uid(); updBlock(0, { id }); setFocus(id); } else insertBlock(0, { id: uid(), type: 'p', text: '' }); } }} />
     {page.rowOf && pages[page.rowOf] && <div style={{ fontFamily: 'var(--font)' }}><RowProps rowId={pageId} row={page} pages={pages} people={people} ops={dbOps} locked={locked} />
-      {page.comments?.length ? null : <div style={{ height: 1, background: 'var(--line2)', margin: '10px 0 14px' }} />}</div>}
+      {kommentarerPa(page).length ? null : <div style={{ height: 1, background: 'var(--line2)', margin: '10px 0 14px' }} />}</div>}
     {(page.props || []).map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', height: 34 }}><span style={{ width: 110, color: 'var(--muted)', fontSize: 15 }}>{p.k}</span>{pill(p.v, p.c)}</div>)}
     {(page.props || []).length > 0 && <div style={{ height: 1, background: 'var(--line2)', margin: '14px 0 10px' }} />}
     {segments(page.blocks || []).map(sg => sg.kind === 'block' ? <React.Fragment key={page.blocks[sg.i].id || sg.i}>{Block({ b: page.blocks[sg.i], i: sg.i })}</React.Fragment>
@@ -1055,6 +1060,14 @@ export default function App() {
 
   const when = w => { if (!w || !/^\d{4}-/.test(w)) return w; const m = (Date.now() - new Date(w)) / 6e4; return m < 1 ? 'nå' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.round(m / 60) + ' t' : new Date(w).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }); };
   const [inboxTab, setInboxTab] = useState('alle');
+  // Trykk på et varsel: åpne siden. Gjelder det en kommentar, åpnes kommentarene også, med kommentaren markert.
+  // Finnes ikke siden lenger (slettet, i papirkurven, delingen er stoppet), sier vi fra i stedet for å gjøre ingenting.
+  const apneVarsel = n => {
+    if (!n.id) return;
+    if (!alive(n.id)) return showToast(pages[n.id]?.trashed ? 'Siden ligger i papirkurven' : 'Siden finnes ikke lenger');
+    open(n.id);
+    if (erKommentar(n)) { setCommentQuote(''); setCommentFokus(n.comment || null); setComments(true); }
+  };
   const Inbox = () => { const list = (data.inbox || []).filter(n => inboxTab === 'alle' || !n.read);
     return <div style={{ padding: '18px 0', maxWidth: 760, margin: '0 auto' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 22px 12px' }}><div style={{ fontSize: 28, fontWeight: 700, flex: 1 }}>Innboks</div>
@@ -1064,7 +1077,7 @@ export default function App() {
       <span style={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent-bg)', color: 'var(--accent-fg)', fontSize: 24 }}>✓</span>
       <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--text2)' }}>Du er helt oppdatert</div>
       <div style={{ fontSize: 13.5, maxWidth: 300 }}>Kommentarer, delinger, påminnelser og automatiseringer dukker opp her.</div></div>}
-    {list.map(n => <div key={n.key} className="press" onClick={() => { setData(d => ({ ...d, inbox: d.inbox.map(x => x.key === n.key ? { ...x, read: true } : x) })); n.id && open(n.id); }} style={{ display: 'flex', gap: 12, padding: '12px 22px', cursor: 'pointer', alignItems: 'flex-start' }}>
+    {list.map(n => <div key={n.key} className="press" onClick={() => { setData(d => ({ ...d, inbox: d.inbox.map(x => x.key === n.key ? { ...x, read: true } : x) })); apneVarsel(n); }} style={{ display: 'flex', gap: 12, padding: '12px 22px', cursor: 'pointer', alignItems: 'flex-start' }}>
       <PersonAvatar email={String(n.who || '').includes('@') ? n.who : undefined} name={n.who || n.a} color={n.c} size={34} />
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15.5, lineHeight: 1.4 }}><b>{n.who}</b> {n.t}</div><div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 3 }}>{n.page} · {when(n.when)}</div></div>
       {!n.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', marginTop: 8 }} />}
@@ -1281,10 +1294,12 @@ export default function App() {
       <div className="press" onClick={() => { setParent(modal.id, null); setModal(null); }} style={{ padding: '8px 6px', borderRadius: 6, cursor: 'pointer' }}>⤒ Toppnivå</div>
       {Object.entries(pages).filter(([k, p]) => !p.trashed && !p.db && k !== modal.id && !isDescendant(modal.id, k)).map(([k, p]) => <div key={k} className="press" onClick={() => { setParent(modal.id, k); setModal(null); }} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 6px', borderRadius: 6, cursor: 'pointer' }}><PageIcon icon={p.icon} size={16} />{p.title || 'Uten tittel'}</div>)}
     </Modal>}
-    {comments && isPg && <Comments wide={wide} comments={page.comments} draft={commentQuote} me={sync.auth.email || 'Deg'} onClose={() => { setComments(false); setCommentQuote(''); }} onChange={c => updPage(pageId, p => ({ ...p, comments: c }))} />}
+    {comments && isPg && <Comments wide={wide} comments={kommentarerPa(page)} fokus={commentFokus} draft={commentQuote} me={sync.auth.email || 'Deg'} onClose={() => { setComments(false); setCommentQuote(''); setCommentFokus(null); }} onChange={c => updPage(pageId, p => ({ ...p, comments: c }))} />}
   </>;
-  const content = screen === 'page' ? PageView() : screen === 'db' ? DbView() : screen === 'cal' ? Cal() : screen === 'inbox' ? Inbox() : screen === 'trash' ? Trash() : screen === 'search' ? Search
+  const visInnhold = () => screen === 'page' ? PageView() : screen === 'db' ? DbView() : screen === 'cal' ? Cal() : screen === 'inbox' ? Inbox() : screen === 'trash' ? Trash() : screen === 'search' ? Search
     : screen === 'graph' ? <div style={{ position: 'relative', height: '100%', minHeight: 420 }}><Graph pages={pages} current={data.recent[0]} onOpen={id => open(id)} /></div> : Home();
+  // Feilgrensen fanger feil i visningen, så appen viser «Gå tilbake» i stedet for en blank skjerm
+  const content = <Feilgrense nokkel={`${screen}:${isPg ? pageId : ''}`} onTilbake={back}><Vis f={visInnhold} /></Feilgrense>;
 
   // ---------- wide (iPad / Mac) ----------
   // Uten innlogging: velkomst eller innlogging i stedet for appen.
@@ -1359,7 +1374,7 @@ export default function App() {
           {isPg && <div style={{ display: 'flex', gap: 2, fontSize: 14, color: 'var(--text3)', alignItems: 'center' }}>
             {page.t && <span style={{ fontSize: 13, color: 'var(--faint)', marginRight: 8, whiteSpace: 'nowrap' }}>Redigert {when(new Date(page.t).toISOString())}</span>}
             <span className="press" onClick={() => setModal({ type: 'share' })} style={{ display: 'flex', gap: 5, alignItems: 'center', height: 28, padding: '0 9px', borderRadius: 7, cursor: 'pointer', fontWeight: 500 }}><Icon.lock size={14} />Del</span>
-            {iconBtn('Kommentarer', <span style={{ fontSize: 15 }}>💬</span>, () => setComments(!comments), (page.comments || []).filter(c => !c.resolved).length > 0 && <span style={{ position: 'absolute', top: 3, right: 3, fontSize: 9.5, minWidth: 12, height: 12, lineHeight: '12px', textAlign: 'center', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700 }}>{(page.comments || []).filter(c => !c.resolved).length}</span>)}
+            {iconBtn('Kommentarer', <span style={{ fontSize: 15 }}>💬</span>, () => setComments(!comments), kommentarerPa(page).filter(c => !c.resolved).length > 0 && <span style={{ position: 'absolute', top: 3, right: 3, fontSize: 9.5, minWidth: 12, height: 12, lineHeight: '12px', textAlign: 'center', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700 }}>{kommentarerPa(page).filter(c => !c.resolved).length}</span>)}
             {iconBtn('Kopier lenke', <Icon.link size={17} />, () => copyLink(pageId))}
             {iconBtn(page.fav ? 'Fjern fra favoritter' : 'Legg til i favoritter', <Icon.star size={17} on={page.fav} />, () => updPage(pageId, x => ({ ...x, fav: !x.fav })))}
             {iconBtn('Flere valg', <span style={{ letterSpacing: 1.5, fontSize: 15 }}>···</span>, () => setMenu(!menu))}
