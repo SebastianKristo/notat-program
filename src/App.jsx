@@ -25,7 +25,7 @@ import { openExternal } from './api.js';
 import { driveAdresse, huskDrive, rensAdresse, godkjentDrive, godkjennDrive, lesNy, sideUrl, sideFraHash, snarveiUrl } from './drive.mjs';
 import AuthGate from './Auth.jsx';
 import { initTrykk } from './haptikk.js';
-import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight } from './native.js';
+import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight, isCapacitor, openLoginWindow } from './native.js';
 import { useGlass } from './glass.js';
 import Feilgrense, { Vis } from './Feilgrense.jsx';
 import { kommentarerPa, erKommentar } from './kommentarer.mjs';
@@ -525,10 +525,29 @@ export default function App() {
     .catch(e => setIcsCal(c => ({ ...c, error: kalFeil(e) })));
   const loadSkjoldCal = () => api('/api/kalender/skjold').then(r => setSkjoldCal({ connected: !!r.connected, events: r.events || [], error: r.error || null }))
     .catch(e => setSkjoldCal(c => ({ ...c, error: kalFeil(e) })));
-  const loadGoogleCal = () => api('/api/google/hendelser').then(r => setGoogleCal({ connected: !!r.connected, events: r.events || [], error: r.error || null }))
+  const loadGoogleCal = () => api('/api/google/hendelser').then(r => setGoogleCal({ connected: !!r.connected, events: r.events || [], error: r.error || null, tilbud: !!r.tilbud }))
     .catch(e => setGoogleCal(c => ({ ...c, error: c.connected ? kalFeil(e) : null })));
   useEffect(() => { if (sync.auth.token) { loadIcs(); loadSkjoldCal(); loadGoogleCal(); } }, [sync.auth.token, data.server, screen === 'cal' || screen === 'db']);
   // Skjemaet lager og endrer hendelser i Skjold Kalender eller i Google Kalender (kalForm.kilde).
+  // Google Kalender er koblet til Skjold-kontoen, men Notat har ikke fått lov ennå: ett trykk her, så samtykkesiden i Skjold Cloud.
+  const [googleVenter, setGoogleVenter] = useState(false);
+  const brukGoogle = async () => {
+    setGoogleVenter(true);
+    try {
+      const r = await api('/api/google/konto', { method: 'POST', body: JSON.stringify({ app: isCapacitor() }) });
+      if (r.consent && r.url) {
+        const vindu = await openLoginWindow(r.url);
+        let lukket = false; vindu.lukket.then(() => { lukket = true; });
+        for (let i = 0; i < 300; i++) {
+          await new Promise(ok => setTimeout(ok, 2000));
+          const st = await api('/api/google/konto').catch(() => null);
+          if (st?.connected) { vindu.lukk(); break; }
+          if (lukket) break;
+        }
+      }
+      await loadGoogleCal();
+    } catch (e) { showToast(e.message); } finally { setGoogleVenter(false); }
+  };
   const KILDE = { skjold: ['Skjold Kalender', '/api/kalender/skjold', () => loadSkjoldCal()], google: ['Google Kalender', '/api/google/hendelser', () => loadGoogleCal()] };
   const saveKalForm = async () => {
     const f = kalForm; if (!f?.title?.trim() || !f.date) return showToast('Skriv tittel og dato');
@@ -1049,11 +1068,14 @@ export default function App() {
         <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Uten klokkeslett blir det en heldagshendelse.</div>
         <div style={{ display: 'flex', gap: 8 }}><button onClick={saveKalForm} style={{ ...smallBtn, background: 'var(--text)', color: 'var(--bg)' }}>Lagre</button><button onClick={() => setKalForm(null)} style={smallBtn}>Avbryt</button>
           {kalForm.id && <button onClick={() => deleteKal(kalForm.id, kalForm.kilde || 'skjold')} style={{ ...smallBtn, marginLeft: 'auto', background: 'var(--red-bg)', color: 'var(--red-fg)' }}>Slett</button>}</div></div>}
+      {googleCal.tilbud && !googleCal.connected && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 18, padding: 12, borderRadius: 12, background: 'var(--s2)', maxWidth: 520 }}>
+        <div style={{ flex: '1 1 220px', fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.45 }}>Google Kalender er koblet til Skjold-kontoen din. Gi Notat lov én gang, så vises den her.</div>
+        <button disabled={googleVenter} onClick={brukGoogle} style={{ ...smallBtn, background: 'var(--text)', color: 'var(--bg)' }}>{googleVenter ? 'Venter på Skjold Cloud …' : 'Vis Google Kalender'}</button></div>}
       {skjoldCal.error && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Skjold Kalender: {skjoldCal.error}</div>}
       {googleCal.error && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Google Kalender: {googleCal.error} (Innstillinger → E-post og kalender)</div>}
       {icsCal.error ? <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Kalenderabonnement: {icsCal.error}</div>
         : icsCal.feil > 0 && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>{icsCal.feil === 1 ? 'Ett kalenderabonnement' : `${icsCal.feil} kalenderabonnementer`} kunne ikke hentes. Sjekk adressen under Innstillinger → E-post og kalender.</div>}
-      {sync.auth.token && !skjoldCal.connected && !skjoldCal.error && !googleCal.connected && !googleCal.error && !icsCal.kilder && !icsCal.error &&
+      {sync.auth.token && !skjoldCal.connected && !skjoldCal.error && !googleCal.connected && !googleCal.error && !googleCal.tilbud && !icsCal.kilder && !icsCal.error &&
         <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 20 }}>Ingen kalender er koblet til. Koble til Skjold Kalender, Google Kalender eller et abonnement under Innstillinger → E-post og kalender.</div>}
       {!sync.auth.token && <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 20 }}>Logg inn og legg til en ICS-adresse under Innstillinger → E-post og kalender for å se din egen kalender her.</div>}
     </div>; };
