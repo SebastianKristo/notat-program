@@ -1,14 +1,16 @@
 // Liquid Glass på iPhone og iPad (iOS 26): de faste knappene øverst og nederst tegnes som systemets glassknapper.
 // CSS kan ikke lage ekte glass i appvisningen (WKWebView). Tillegget i native/glass legger native glassknapper over
-// appvisningen, på samme plass som web-knappene. Web-knappene blir usynlige (beholder plassen), og et trykk på
-// glasset kjører samme handling som web-knappen.
+// appvisningen, på samme plass som web-knappene. Web-knappene er usynlige så lenge glasset er i bruk (beholder plassen),
+// og et trykk på glasset kjører samme handling som web-knappen.
 //
 // Bruk: gi web-knappen data-glass="<nøkkel>" og beskriv den i spec (et ref-objekt, fylles under render):
 //   { <nøkkel>: { gruppe, valgt, prikk, deler: [{ id?, symbol, tekst, etikett, bilde, dempet, fet, venstre, f }] } }
 // symbol er et SF Symbol-navn. bilde: true tegner [data-glass-bilde] i knappen (Skjold-merket) som bilde.
 // Knapper i samme gruppe smelter sammen som i systemets verktøylinjer.
 //
-// Glasset skjules for en knapp når noe annet ligger over den (meny, vindu, KI-arket): da vises web-knappen under.
+// Glasset skjules for en knapp når noe synlig ligger over den (meny, vindu, KI-arket). Web-knappen under forblir
+// usynlig, så de gamle CSS-knappene aldri blinker fram. Usynlige flater som bare fanger trykk (bak en meny, for å lukke
+// den) teller ikke: da blir glasset stående.
 // Android, nettleseren, Mac og eldre iOS: ingenting skjer, CSS-knappene vises som før.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { registerPlugin } from '@capacitor/core';
@@ -21,7 +23,7 @@ const harGlass = () => stotte ??= isCapacitor() && platform() === 'ios'
   ? SkjoldGlass.tilgjengelig().then(r => !!r?.aktiv, () => false)
   : Promise.resolve(false);
 
-const VIST = 'data-glass-vist';
+const AKTIV = 'data-glass-aktiv';
 
 export function useGlass(ramme, spec) {
   const [aktiv, setAktiv] = useState(false);
@@ -34,16 +36,20 @@ export function useGlass(ramme, spec) {
     const synk = async () => {
       raf = 0;
       const v = ++versjon;
-      const { knapper, vist } = await mal(ramme.current, spec.current || {});
+      const { knapper } = await mal(ramme.current, spec.current || {});
       if (stoppet || v !== versjon) return;
       const morkt = getComputedStyle(document.documentElement).colorScheme !== 'light';
       const json = JSON.stringify([knapper, morkt]);
       if (json !== sist) {
         sist = json;
-        try { await SkjoldGlass.vis({ knapper, morkt }); } catch (e) { console.warn('Glass', e); sist = ''; return; }
+        try { await SkjoldGlass.vis({ knapper, morkt }); } catch (e) {
+          // Glasset virker ikke: vis CSS-knappene igjen
+          console.warn('Glass', e); sist = ''; ramme.current?.removeAttribute(AKTIV); return;
+        }
         if (stoppet || v !== versjon) return;
       }
-      merk(ramme.current, vist);
+      // Fra første vellykkede tegning er web-knappene usynlige (styles.css), også nye knapper før glasset er på plass
+      if (ramme.current && !ramme.current.hasAttribute(AKTIV)) ramme.current.setAttribute(AKTIV, '');
     };
     const neste = () => { if (!raf && !stoppet) raf = requestAnimationFrame(() => { synk(); }); };
     setPlanlegg(() => neste);
@@ -79,7 +85,7 @@ export function useGlass(ramme, spec) {
       document.removeEventListener('visibilitychange', neste);
       mo.disconnect(); ro?.disconnect(); mq?.removeEventListener?.('change', neste);
       SkjoldGlass.vis({ knapper: [], morkt: true }).catch(() => {});
-      document.querySelectorAll(`[${VIST}]`).forEach(el => el.removeAttribute(VIST));
+      document.querySelectorAll(`[${AKTIV}]`).forEach(el => el.removeAttribute(AKTIV));
     };
   }, [aktiv]);
 
@@ -90,21 +96,20 @@ export function useGlass(ramme, spec) {
 
 // Finner web-knappene og hvor de står, i punkter i appvisningen
 async function mal(root, spec) {
-  if (!root || document.hidden) return { knapper: [], vist: new Set() };
+  if (!root || document.hidden) return { knapper: [] };
   // Tekststørrelsen i appen er CSS-zoom på #root. Rammen dekker hele vinduet, så forholdet gir skalaen
   // uansett om nettleseren oppgir rammene med eller uten zoom.
   const rr = root.getBoundingClientRect();
   const s = rr.width > 0 ? window.innerWidth / rr.width : 1;
   const vv = window.visualViewport, ox = vv?.offsetLeft || 0, oy = vv?.offsetTop || 0;
-  const knapper = [], vist = new Set();
+  const knapper = [];
   for (const el of root.querySelectorAll('[data-glass]')) {
     const id = el.dataset.glass, sp = spec[id];
     if (!sp?.deler?.length) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) continue;
-    // Ligger noe over knappen (meny, vindu, ark)? Da står web-knappen under det, og glasset skjules.
-    const treff = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!treff || !el.contains(treff)) continue;
+    // Ligger noe synlig over knappen (meny, vindu, ark)? Da skjules glasset, ellers ville det ligge over menyen.
+    if (dekket(el, r)) continue;
     const deler = [];
     for (const d of sp.deler) deler.push({
       id: d.id || id, symbol: d.symbol, tekst: d.tekst, etikett: d.etikett,
@@ -114,15 +119,39 @@ async function mal(root, spec) {
     const rund = x => Math.round(x * 2) / 2;
     knapper.push({ id, x: rund(r.left * s - ox), y: rund(r.top * s - oy), b: rund(r.width * s), h: rund(r.height * s),
       gruppe: sp.gruppe || 'standard', valgt: !!sp.valgt, prikk: !!sp.prikk, deler });
-    vist.add(el);
   }
-  return { knapper, vist };
+  return { knapper };
 }
 
-// Web-knappene som har glass over seg blir usynlige (styles.css), de andre vises
-function merk(root, vist) {
-  document.querySelectorAll(`[${VIST}]`).forEach(el => { if (!vist.has(el)) el.removeAttribute(VIST); });
-  vist.forEach(el => { if (!el.hasAttribute(VIST)) el.setAttribute(VIST, ''); });
+// Er knappen dekket av noe som synes? Sjekker midten og fire punkter et stykke inn fra hjørnene, så en meny som bare
+// ligger over en del av knappen også teller.
+function dekket(el, r) {
+  const punkter = [[.5, .5], [.2, .25], [.8, .25], [.2, .75], [.8, .75]];
+  for (const [fx, fy] of punkter) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    for (const over of document.elementsFromPoint(x, y)) {
+      if (over === el || el.contains(over)) break;   // knappen selv: ingenting synlig over den i dette punktet
+      if (over.contains(el)) continue;               // en forelder til knappen ligger under den
+      if (synes(over)) return true;
+    }
+  }
+  return false;
+}
+
+// Tegner elementet noe selv? En gjennomsiktig flate uten innhold (for eksempel den som lukker menyen ved trykk utenfor)
+// synes ikke, og skal ikke skjule glasset.
+const TEGNER = new Set(['IMG', 'SVG', 'svg', 'CANVAS', 'VIDEO', 'IFRAME', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON']);
+function synes(e) {
+  const cs = getComputedStyle(e);
+  if (cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+  if (TEGNER.has(e.tagName)) return true;
+  const bg = cs.backgroundColor;
+  if (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg)) return true;
+  if (cs.backgroundImage !== 'none' || cs.boxShadow !== 'none') return true;
+  if ((cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.webkitBackdropFilter && cs.webkitBackdropFilter !== 'none')) return true;
+  if (['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'].some(k => parseFloat(cs[k]) > 0)) return true;
+  for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true;
+  return false;
 }
 
 // Skjold-merket i knappen (Logo: rund flate med strekene) som PNG i 3x, så glassknappen kan vise det
