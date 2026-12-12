@@ -25,7 +25,7 @@ import { openExternal } from './api.js';
 import { driveAdresse, huskDrive, rensAdresse, godkjentDrive, godkjennDrive, lesNy, sideUrl, sideFraHash, snarveiUrl } from './drive.mjs';
 import AuthGate from './Auth.jsx';
 import { initTrykk } from './haptikk.js';
-import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight, isCapacitor, openLoginWindow } from './native.js';
+import { initNative, setBackHandler, useViewport, useEditingFocus, coarse, visibleHeight, isCapacitor, openLoginWindow, platform } from './native.js';
 import { useGlass } from './glass.js';
 import Feilgrense, { Vis } from './Feilgrense.jsx';
 import { kommentarerPa, erKommentar } from './kommentarer.mjs';
@@ -54,8 +54,9 @@ const WD = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
 const DEMO_EVENTS = Object.entries(EVENTS).flatMap(([d, l]) => l.map(([t, n, sub, c, id]) => ({ date: `2026-${+d < 20 ? '11' : '10'}-${String(d).padStart(2, '0')}`, time: t, title: n, sub, color: c, pageId: id })));
 
 // Bredt oppsett (sidepanel og faner): Mac, iPad (også iPad mini på høykant, 744 pt) og telefon på tvers.
+// Android fra 600 dp (Material 3 «medium»): brettbare telefoner som er brettet ut (ca. 670–700 dp), nettbrett og Chromebook.
 function useWide() {
-  const q = '(min-width: 700px)';
+  const q = platform() === 'android' ? '(min-width: 600px)' : '(min-width: 700px)';
   const [w, setW] = useState(() => window.matchMedia(q).matches);
   useEffect(() => { const m = window.matchMedia(q), f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   return w;
