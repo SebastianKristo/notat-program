@@ -1403,30 +1403,29 @@ export default function App() {
   const tilKal = () => { go({ screen: 'cal' }); setMenu(false); };
   const tilInnboks = () => { go({ screen: 'inbox' }); setMenu(false); };
   const tilSok = () => { setScreen('search'); setMenu(false); };
-  const sporAi = () => setAi(true);
-  const delSide = () => setModal({ type: 'share' });
+  // Glasset blir stående når «···»-menyen er åpen, så knappene under kan trykkes; da lukkes menyen
+  const sporAi = () => { setAi(true); setMenu(false); };
+  const delSide = () => { setModal({ type: 'share' }); setMenu(false); };
+  const nySide = () => { newPage(); setMenu(false); };
   const sideMeny = () => setMenu(m => !m);
   const hjemTittel = { cal: 'Kalender', inbox: 'Innboks', trash: 'Papirkurv' }[screen] || 'Hjem';
   glassSpec.current = {
-    hjem: { gruppe: 'topp', valgt: screen === 'home', deler: [{ symbol: 'house.fill', tekst: hjemTittel, fet: true, f: tilHjem }] },
-    ai: { gruppe: 'topp', deler: [{ symbol: 'bubble.left', etikett: 'Spør AI', f: sporAi }] },
-    kalender: { gruppe: 'topp', valgt: screen === 'cal', deler: [{ symbol: 'calendar', etikett: 'Kalender', f: tilKal }] },
-    innboks: { gruppe: 'topp', valgt: screen === 'inbox', prikk: unread > 0, deler: [{ symbol: 'tray', etikett: unread > 0 ? `Innboks, ${unread} uleste` : 'Innboks', f: tilInnboks }] },
     tilbake: { gruppe: 'side', deler: [{ symbol: 'chevron.left', etikett: 'Tilbake', f: back }] },
     sidevalg: { gruppe: 'side', deler: [{ id: 'sidevalg-del', symbol: 'square.and.arrow.up', etikett: 'Del', f: delSide }, { id: 'sidevalg-mer', symbol: 'ellipsis', etikett: 'Mer', f: sideMeny }] },
     sok: { gruppe: 'bunn', deler: [{ symbol: 'magnifyingglass', etikett: 'Søk', f: tilSok }] },
     spor: { gruppe: 'bunn', deler: [{ bilde: true, symbol: 'waveform', tekst: 'Spør AI', dempet: true, venstre: true, f: sporAi }] },
-    ny: { gruppe: 'bunn', deler: [{ symbol: 'square.and.pencil', etikett: 'Ny side', f: () => newPage() }] },
+    ny: { gruppe: 'bunn', deler: [{ symbol: 'square.and.pencil', etikett: 'Ny side', f: nySide }] },
   };
+  // Raden øverst på Hjem (profil, «Hjem», chat, kalender, innboks) bruker CSS-knappene, ikke glass (eieren ønsket den som før)
   return <div ref={mobilRef} style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
     {!isPg && screen !== 'search' && <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '0 16px 6px', alignItems: 'center' }}>
       <div onClick={() => setSettings(true)} style={{ position: 'relative', width: 44, height: 44, flex: 'none', borderRadius: '50%', background: 'var(--m-avatar)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{sync.auth.token ? <MyAvatar email={sync.auth.email} size={40} bg="var(--m-avatar)" /> : <span style={{ borderRadius: 7, overflow: 'hidden', display: 'flex' }}><AppIcon variant={appIcon} size={26} /></span>}{sync.status !== 'synket' && sync.auth.token && <span style={{ position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: '50%', background: '#eb5757', boxShadow: '0 0 0 2px var(--bg)' }} />}</div>
-      <div data-glass="hjem" onClick={tilHjem} style={{ flex: '1 1 auto', minWidth: 0, height: 44, borderRadius: 22, background: screen === 'home' ? 'var(--m-pill-on)' : 'var(--m-pill)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
+      <div onClick={tilHjem} style={{ flex: '1 1 auto', minWidth: 0, height: 44, borderRadius: 22, background: screen === 'home' ? 'var(--m-pill-on)' : 'var(--m-pill)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
         <Icon.home /><span style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'nowrap' }}>{hjemTittel}</span></div>
-      {[['ai', 'Spør AI', Icon.chat, sporAi, false],
-        ['kalender', 'Kalender', Icon.cal, tilKal, screen === 'cal'],
-        ['innboks', 'Innboks', Icon.inbox, tilInnboks, screen === 'inbox', unread > 0]].map(([g, l, Ic, f, on, prikk]) =>
-        <div key={l} data-glass={g} role="button" aria-label={l} onClick={f} style={{ position: 'relative', width: 54, height: 44, flex: 'none', borderRadius: 22, background: on ? 'var(--m-pill-on)' : 'var(--m-pill)', color: 'var(--text2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+      {[['Spør AI', Icon.chat, sporAi, false],
+        ['Kalender', Icon.cal, tilKal, screen === 'cal'],
+        ['Innboks', Icon.inbox, tilInnboks, screen === 'inbox', unread > 0]].map(([l, Ic, f, on, prikk]) =>
+        <div key={l} role="button" aria-label={l} onClick={f} style={{ position: 'relative', width: 54, height: 44, flex: 'none', borderRadius: 22, background: on ? 'var(--m-pill-on)' : 'var(--m-pill)', color: 'var(--text2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
           <Ic size={22} />{prikk && <span style={{ position: 'absolute', top: 8, right: 13, width: 8, height: 8, borderRadius: '50%', background: '#eb5757' }} />}</div>)}
     </div>}
     {isPg && <div style={{ height: 52, flex: 'none' }} />}
@@ -1443,7 +1442,7 @@ export default function App() {
       <div style={{ position: 'absolute', left: 28, right: 28, bottom: 'max(12px, calc(env(safe-area-inset-bottom) - 6px))', display: 'flex', gap: 11 }}>
         <div data-glass="sok" onClick={tilSok} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
         <div data-glass="spor" onClick={sporAi} style={{ flex: 1, height: 48, borderRadius: 24, ...glass, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', cursor: 'pointer', minWidth: 0 }}><span data-glass-bilde style={{ display: 'flex' }}><Logo size={32} round /></span><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>
-        <div data-glass="ny" onClick={() => newPage()} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
+        <div data-glass="ny" onClick={nySide} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.write /></div>
       </div></>}
     {EditBar}
     {ai && AiSheet}
