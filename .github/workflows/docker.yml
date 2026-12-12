@@ -9,12 +9,8 @@
 # Den kjører på pull requests også. Imagene legges ut ved push til standardgrenen og når den startes for hånd.
 name: Docker-image
 
+# Skjold Notat er flyttet til skjold-repoet. Imaget bygges der (ghcr.io/sebastiankristo/skjold/notat). Her bare for hånd.
 on:
-  push:
-    branches: ['claude/great-heisenberg-06gg9m', 'main']
-    paths: ['server/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'native/**', 'vite.config.js', 'Dockerfile', '.dockerignore', '.github/workflows/docker.yml']
-  pull_request:
-    paths: ['server/**', 'src/**', 'public/**', 'index.html', 'package*.json', 'native/**', 'vite.config.js', 'Dockerfile', '.dockerignore', '.github/workflows/docker.yml']
   workflow_dispatch:
 
 permissions:

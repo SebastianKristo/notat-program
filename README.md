@@ -1,5 +1,13 @@
 # Skjold Notat
 
+> **Flyttet til skjold.** Skjold Notat lages nå i [SebastianKristo/skjold](https://github.com/SebastianKristo/skjold/tree/main/notat)
+> under `notat/`. Dette repoet endres ikke lenger, og byggene starter ikke av seg selv.
+>
+> - Mac: [SkjoldNotat.dmg](https://github.com/SebastianKristo/skjold/releases/tag/notat-mac-latest)
+> - Android: [SkjoldNotat.apk](https://github.com/SebastianKristo/skjold/releases/tag/notat-android-latest)
+> - Docker: `ghcr.io/sebastiankristo/skjold/notat:latest` (samme container og mapper som `skjold-notat`)
+> - Installasjon: [docs/produkter/notat.md](https://github.com/SebastianKristo/skjold/blob/main/docs/produkter/notat.md)
+
 Del av Skjold Lab-familien. Privat skrive- og notatapp (Notion-lignende) med blokkeditor, database, kalender, innboks og «Spør AI» mot egen Ollama-server.
 
 - Web/kjerne: React + Vite (`src/`)
