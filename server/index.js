@@ -17,6 +17,8 @@ import { createFiler } from './filer.js';
 import { lagGrense, klientIp, SPERRET } from './grense.js';
 
 const PORT = +process.env.PORT || 3000;
+// LISTEN_HOST=127.0.0.1 i den samlede containeren: bare Caddy i samme container når API-et. Tom = alle adresser.
+const LISTEN_HOST = process.env.LISTEN_HOST || undefined;
 const UPDATER = process.env.UPDATER_URL || 'http://updater:8080';
 const BACKUP = process.env.BACKUP_URL || 'http://backup:8090';
 // Innstillinger som endres fra appen. Miljøvariablene er bare startverdier.
@@ -330,6 +332,6 @@ http.createServer(async (req, res) => {
     console.error(e);
     if (!res.headersSent) send(res, 500, { error: 'Serverfeil' }); else res.end();
   }
-}).listen(PORT, async () => { await migrate(); await loadSettings(); setInterval(() => loadSettings().catch(() => {}), 60000);
+}).listen(PORT, LISTEN_HOST, async () => { await migrate(); await loadSettings(); setInterval(() => loadSettings().catch(() => {}), 60000);
   // Etter koblingen: meld resultatet av en oppdatering som startet Notat på nytt (cloud.js).
   skjold.init().catch(e => console.error('Skjold Cloud:', e.message)).finally(() => Promise.resolve(cloud.start()).catch(e => console.error('Skjold Cloud:', e.message))); console.log(`Skjold Notat API på :${PORT}`); });

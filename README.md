@@ -65,6 +65,23 @@ adressen når den svarer, ellers den eksterne (`velgAdresse` i `src/server.js`, 
 
 Skjermbilder ligger i `docs/skjermbilder/`.
 
+## Backend i én container (Skjold-stacken)
+
+`Dockerfile` på toppen lager `ghcr.io/sebastiankristo/skjold-notat`: Postgres 16 med pgvector, API-et, web-appen (Caddy) og
+sikkerhetskopien i én container, startet av `tini` og `server/docker/start.sh`. Postgres lytter bare på 127.0.0.1.
+Datamappa fra den gamle `pgvector/pgvector:pg16`-containeren kan monteres rett inn. Brukes i Skjold-stacken
+(`skjold/install/compose/docker-compose.dokumenter.yml`); overgangen fra fire containere står i `skjold/docs/produkter/notat.md`.
+
+```bash
+docker build -t skjold-notat .
+docker run -d --name skjold-notat -p 8081:80 -e MARG_SECRET=… \
+  -v ./data/db:/var/lib/postgresql/data -v ./data/filer:/data/files -v ./data/hytte:/hytte skjold-notat
+```
+
+Mapper: `/var/lib/postgresql/data` (databasen), `/data/files` (vedlegg), `/caddy` (sertifikater med `DOMAIN`), `/hytte`
+(databasekopi hver natt, `notat-<dato>.sql.zst`, kl. `NOTAT_KOPI_TID`, standard 03:00). `DATABASE_URL` gir en ekstern database
+i stedet. Røyktesten i `.github/workflows/docker.yml` starter containeren og sjekker web, API, Postgres og nattkopien.
+
 ## Backend (Docker Compose)
 
 `server/` inneholder API (Node + Postgres/pgvector), Caddy, nattlig `pg_dump`-backup og en oppdateringstjeneste.
