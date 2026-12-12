@@ -232,10 +232,15 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     'GET /api/calendar': async (req, res, uid) => {
       const urls = (settings.ical_urls || '').split(/\s+/).filter(Boolean), events = [], errors = [];
       for (const u of urls) {
-        try { const r = await fetch(u.replace(/^webcal:/, 'https:'), { signal: AbortSignal.timeout(10000) }); events.push(...parseIcs(await r.text())); }
+        try {
+          const r = await fetch(u.replace(/^webcal:/, 'https:'), { signal: AbortSignal.timeout(10000) });
+          if (!r.ok) throw new Error(String(r.status));
+          events.push(...parseIcs(await r.text()));
+        }
         catch { errors.push(u); }
       }
-      send(res, 200, { events, errors });
+      // kilder: hvor mange adresser som er lagt inn, så appen kan si fra når ingen kalender er koblet til
+      send(res, 200, { events, errors, kilder: urls.length });
     },
 
     // ----- MCP -----

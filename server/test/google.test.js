@@ -138,6 +138,10 @@ test('hendelser: leses fra Google med tokenet, som aldri sendes til appen', asyn
   assert.equal(t.C.kall.length, n);
   // Uten kobling: tomt
   assert.deepEqual((await t.call('GET /api/google/hendelser', 2)).body, { connected: false, events: [] });
+  // Skjold-kontoen er ikke lenger koblet (users.skjold_sub mangler), men Google Kalender er valgt: si fra
+  t.rows.set(2, { email: 'ola@gmail.com', error: null });
+  const u2 = (await t.call('GET /api/google/hendelser', 2)).body;
+  assert.equal(u2.connected, false); assert.match(u2.error, /Logg inn med Skjold/);
 });
 
 test('opprett, endre og slett i hovedkalenderen', async () => {
@@ -166,6 +170,9 @@ test('fjernet tilgang i Skjold Cloud eller hos Google: brukeren bes trykke på n
   assert.equal(r.body.connected, false); assert.match(r.body.error, /trukket tilbake/);
   r = await t.call('GET /api/google/konto', 1);
   assert.equal(r.body.connected, false); assert.match(r.body.error, /trukket tilbake/);
+  // Også neste gang kalenderen åpnes: feilen vises, ikke en tom kalender uten forklaring
+  r = await t.call('GET /api/google/hendelser', 1);
+  assert.equal(r.body.connected, false); assert.deepEqual(r.body.events, []); assert.match(r.body.error, /trukket tilbake/);
   const t2 = make(); t2.rows.set(1, { email: 'kari@gmail.com', error: null }); t2.C.tilgang = false;
   r = await t2.call('GET /api/google/hendelser', 1);
   assert.equal(r.body.connected, false); assert.match(r.body.error, /Bruk Google Kalender fra Skjold-kontoen/);

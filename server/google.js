@@ -231,7 +231,11 @@ export function createGoogle({ db, send, readJson, audit = () => {}, skjold, pub
     },
     'GET /api/google/hendelser': async (req, res, uid) => {
       const row = await rowOf(uid);
-      if (!row || row.error || (await hinder(uid))) return send(res, 200, { connected: false, events: [] });
+      if (!row) return send(res, 200, { connected: false, events: [] });
+      // Brukeren har valgt Google Kalender, men det virker ikke nå: si hvorfor, i stedet for en tom kalender uten forklaring.
+      // (Før kom feilen bare med det første kallet; etter det ble kalenderen tom i det stille.)
+      const why = row.error || (await hinder(uid));
+      if (why) return send(res, 200, { connected: false, events: [], error: why });
       const { from, to } = rangeOf(new URL(req.url, 'http://x').searchParams);
       try {
         const events = [];
