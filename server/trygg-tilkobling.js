@@ -13,7 +13,7 @@ import { Readable } from 'node:stream';
 // kobles til. Derfor slås navnet opp i selve tilkoblingen (egen `lookup` til http/https/net), og adressen sjekkes
 // der. Det er den sjekkede adressen det kobles til.
 
-// Oppslag som avviser adressene `forbudt(ip)` sier ja til. slåOpp(vert) → Promise<[ip]> (byttes ut i tester).
+// Oppslag som avviser adressene `forbudt(ip, vert)` sier ja til. slåOpp(vert) → Promise<[ip]> (byttes ut i tester).
 export function lagOppslag(forbudt, slåOpp = v => dns.promises.lookup(v, { all: true, verbatim: true }).then(l => l.map(x => x.address))) {
   return (vert, valg, cb) => {
     if (typeof valg === 'function') { cb = valg; valg = {} }
@@ -25,7 +25,7 @@ export function lagOppslag(forbudt, slåOpp = v => dns.promises.lookup(v, { all:
       const l = (liste || []).filter(a => net.isIP(a) && (!fam || net.isIP(a) === fam));
       let feil = null;
       if (!l.length) feil = Object.assign(new Error('Fant ikke ' + v), { code: 'ENOTFOUND' });
-      else if (l.some(forbudt)) feil = Object.assign(new Error(`${v} peker til en adresse som ikke er tillatt`), { code: 'EFORBUDT' });
+      else if (l.some(a => forbudt(a, v.toLowerCase()))) feil = Object.assign(new Error(`${v} peker til en adresse som ikke er tillatt`), { code: 'EFORBUDT' });
       process.nextTick(() => feil ? cb(feil) : valg.all ? cb(null, l.map(a => ({ address: a, family: net.isIP(a) }))) : cb(null, l[0], net.isIP(l[0])));
     }, e => process.nextTick(() => cb(e)));
   };
@@ -88,6 +88,9 @@ export function lagTryggFetch({ forbudt, slåOpp, sjekk = () => {} }) {
     let url = String(input instanceof URL ? input.href : input && input.url ? input.url : input), metode = init.method, kropp = init.body;
     for (let hopp = 0; ; hopp++) {
       sjekk(url);
+      // Node slår ikke opp IP-adresser skrevet rett inn, så de sjekkes her.
+      const ip = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+      if (net.isIP(ip) && forbudt(ip, ip)) throw Object.assign(new Error(`${ip} er ikke en tillatt adresse`), { code: 'EFORBUDT' });
       const r = await hentMedOppslag(url, { ...init, method: metode, body: kropp }, oppslag);
       const til = r.status >= 300 && r.status < 400 && r.headers.get('location');
       if (!til || init.redirect === 'manual') return r;
@@ -98,4 +101,18 @@ export function lagTryggFetch({ forbudt, slåOpp, sjekk = () => {} }) {
       url = new URL(til, url).href;
     }
   };
+}
+
+// Leser svaret som tekst eller buffer, men høyst `maks` byte (kaster ellers, og stopper nedlastingen).
+export async function lesMaks(r, maks) {
+  const n = Number(r.headers.get('content-length'));
+  if (n > maks) { try { await r.body?.cancel() } catch (e) {} throw Object.assign(new Error('Svaret er for stort'), { code: 'ESTOR' }) }
+  if (!r.body) return Buffer.alloc(0);
+  const deler = []; let sum = 0;
+  for await (const del of r.body) {
+    sum += del.length;
+    if (sum > maks) throw Object.assign(new Error('Svaret er for stort'), { code: 'ESTOR' });
+    deler.push(Buffer.from(del));
+  }
+  return Buffer.concat(deler);
 }

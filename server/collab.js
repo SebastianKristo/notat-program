@@ -1,12 +1,23 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { lagTryggFetch, lesMaks } from './trygg-tilkobling.js';
+import { privateIp } from './kalender.js';
 
 // Delte sider mellom personer, innlogging med SSO (OpenID Connect) og import via Notion-API-et.
 const rid = () => crypto.randomBytes(5).toString('base64url');
+// Bildetypen ut fra de første bytene (når serveren bare sier octet-stream).
+export function bildeType(b) {
+  if (b.length > 8 && b.readUInt32BE(0) === 0x89504e47) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
 const KEEP = ['parent', 'fav', 'private', 'trashed'];   // eierens egne felt som ikke overskrives av andre
 
-export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = async () => 'member', settings, saveWs, workspace, FILES, cors, hash, skjold, publicBase, onLogin = () => {} }) {
+export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = async () => 'member', settings, saveWs, workspace, FILES, cors, hash, skjold, publicBase, onLogin = () => {},
+  offentligFetch = lagTryggFetch({ forbudt: privateIp, sjekk: u => { if (new URL(u).protocol !== 'https:') throw Object.assign(new Error('Bare https'), { code: 'EFORBUDT' }); } }) }) {
   const userByEmail = async email => (await db.query('SELECT id, email FROM users WHERE email=$1', [String(email || '').toLowerCase().trim()])).rows[0];
   const userBySub = async sub => (await db.query('SELECT id, email FROM users WHERE skjold_sub=$1', [String(sub)])).rows[0];
 
@@ -267,12 +278,18 @@ export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = asy
     return j;
   };
   const rich = a => (a || []).map(t => t.plain_text).join('');
+  // Bilder fra Notion lastes ned til serveren. Adressen kommer fra Notion-svaret, så den hentes med SSRF-vern
+  // (bare https, ingen private adresser, sjekk ved hver tilkobling og omdirigering), høyst 25 MB, og bare bilder.
   async function storeRemote(url, uid) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return url;
-      const buf = Buffer.from(await r.arrayBuffer()), id = crypto.randomBytes(18).toString('base64url');
+      const r = await offentligFetch(url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) { try { await r.body?.cancel() } catch {} return url; }
+      let mime = String(r.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+      const bilde = m => /^image\/(png|jpe?g|gif|webp|avif|heic|heif|bmp)$/.test(m);
+      if (!bilde(mime) && !/^(application|binary)\/octet-stream$/.test(mime)) { try { await r.body?.cancel() } catch {} return url; }
+      const buf = await lesMaks(r, 25 * 1024 * 1024), id = crypto.randomBytes(18).toString('base64url');
+      if (!bilde(mime)) { mime = bildeType(buf); if (!mime) return url; }
       fs.writeFileSync(path.join(FILES, id), buf);
-      await db.query('INSERT INTO files(id, user_id, name, mime, size) VALUES ($1,$2,$3,$4,$5)', [id, uid, 'notion-bilde', r.headers.get('content-type') || 'image/png', buf.length]);
+      await db.query('INSERT INTO files(id, user_id, name, mime, size) VALUES ($1,$2,$3,$4,$5)', [id, uid, 'notion-bilde', mime, buf.length]);
       return `/api/files/${id}`;
     } catch { return url; }
   }
@@ -408,5 +425,5 @@ export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = asy
     }
   };
   const startPublishLogin = (state, publish) => pending.set(state, { provider: 'skjold', publish, at: Date.now() });
-  return { startPublishLogin, onPublishLogin: fn => { publishLogin = fn; }, routes, publicKeys: ['GET /api/sso/config', 'GET /api/sso/start', 'GET /api/sso/callback', 'GET /api/sso/poll', 'GET /api/sso/ferdig', 'POST /api/sso/token', 'GET /api/auth/skjold/start', 'GET /api/auth/skjold/callback', 'GET /api/auth/skjold/initiate'] };
+  return { storeRemote, startPublishLogin, onPublishLogin: fn => { publishLogin = fn; }, routes, publicKeys: ['GET /api/sso/config', 'GET /api/sso/start', 'GET /api/sso/callback', 'GET /api/sso/poll', 'GET /api/sso/ferdig', 'POST /api/sso/token', 'GET /api/auth/skjold/start', 'GET /api/auth/skjold/callback', 'GET /api/auth/skjold/initiate'] };
 }

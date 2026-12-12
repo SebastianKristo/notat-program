@@ -1,14 +1,17 @@
 import crypto from 'node:crypto';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pageForAi, fromAi } from './lenker.js';
-import { scopeAllows } from './kalender.js';
+import { scopeAllows, privateIp, isLocalHost } from './kalender.js';
+import { lagTryggFetch, lesMaks } from './trygg-tilkobling.js';
 import { lagGrense, SPERRET } from './grense.js';
 
 // Funksjoner utover synk og AI: filer, personer, sikkerhet, publisering, historikk,
 // webhooks, API-nøkler/MCP, transkribering og kalenderabonnement.
 const FILES = process.env.FILES_DIR || '/data/files';
 const MAX_FILE = 25 * 1024 * 1024;
+const MAX_ICS = 5 * 1024 * 1024;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -43,7 +46,7 @@ function parseIcs(text) {
 
 // Publiserte sider (/p/…) ligger i publisering.js, HTML-en i publish.js.
 
-export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verify, settings, saveSetting, cors, publicBase = () => '', grense = lagGrense() }) {
+export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verify, settings, saveSetting, cors, publicBase = () => '', grense = lagGrense(), slåOpp, lookup }) {
   fs.mkdirSync(FILES, { recursive: true });
   const readBody = (req, max) => new Promise((ok, fail) => { const chunks = []; let n = 0;
     req.on('data', c => { n += c.length; if (n > max) { fail(Object.assign(new Error('Filen er for stor (maks 25 MB)'), { code: 413 })); req.destroy(); } else chunks.push(c); });
@@ -51,16 +54,47 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
   const workspace = async uid => (await db.query('SELECT data FROM workspaces WHERE user_id=$1', [uid])).rows[0]?.data || { pages: {} };
   const adminOnly = async (uid, res) => { if (await isAdmin(uid)) return true; send(res, 403, { error: 'Bare administrator' }); return false; };
 
-  // Webhooks: kalles når sider endres
+  // ---------- Henting fra nettet (SSRF-vern) ----------
+  // Adresser fra brukerne (webhooks fra gjester) og fra kalenderabonnementer hentes med en fetch som sjekker IP-adressen
+  // ved hver tilkobling (DNS-rebinding) og ved hver omdirigering. Private adresser avvises.
+  const bareHttp = u => { const x = new URL(u); if (!/^https?:$/.test(x.protocol) || x.username || x.password) throw Object.assign(new Error('Bare http og https'), { code: 'EFORBUDT' }); };
+  const offentligFetch = lagTryggFetch({ forbudt: privateIp, slåOpp, sjekk: bareHttp });
+  const approvedHosts = () => String(settings.kalender_hosts || '').split(/[\s,]+/).filter(Boolean).map(s => s.toLowerCase());
+  // Lokale navn og private IP-adresser skrevet rett inn (uten oppslag i DNS): administratoren har valgt lokalnettet med vilje.
+  const lokalVert = h => { h = h.replace(/^\[|\]$/g, ''); return /^(localhost|.*\.localhost|.*\.local|.*\.internal|.*\.lan|.*\.home\.arpa)$/i.test(h) || (net.isIP(h) ? privateIp(h) : !h.includes('.')); };
+  /** Henter et kalenderabonnement. Verten administratoren skrev inn, kan ligge på lokalnettet hvis den er godkjent
+   *  (kalender_hosts) eller er en lokal adresse. Da følges omdirigeringer bare innenfor samme vert. Ellers er alt vernet. */
+  async function hentIcal(adresse) {
+    const u = new URL(String(adresse).replace(/^webcal:/i, 'https:'));
+    bareHttp(u.href);
+    const vert = u.hostname.toLowerCase(), lokal = approvedHosts().includes(vert) || lokalVert(vert);
+    const f = lokal ? lagTryggFetch({ forbudt: (ip, v) => v !== vert.replace(/^\[|\]$/g, '') && privateIp(ip), slåOpp, sjekk: bareHttp }) : offentligFetch;
+    const r = await f(u.href, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(String(r.status));
+    return (await lesMaks(r, MAX_ICS)).toString('utf8');
+  }
+  // Administratoren lagrer kalenderabonnementer: verter som peker til lokalnettet godkjennes (som Skjold Kalender).
+  async function godkjennIcalVerter(tekst) {
+    const nye = [];
+    for (const a of String(tekst || '').split(/\s+/).filter(Boolean)) {
+      try { const h = new URL(a.replace(/^webcal:/i, 'https:')).hostname.toLowerCase(); if (!approvedHosts().includes(h) && !nye.includes(h) && await isLocalHost(h, lookup)) nye.push(h); } catch {}
+    }
+    if (nye.length) await saveSetting('kalender_hosts', [...approvedHosts(), ...nye].join(' '));
+    return nye;
+  }
+
+  // Webhooks: kalles når sider endres. Gjester kan bare sende til adresser ute på nettet.
+  const erGjest = async uid => (await db.query('SELECT role FROM users WHERE id=$1', [uid])).rows[0]?.role === 'guest';
   async function fireWebhooks(uid, before, after) {
     const hooks = (await db.query('SELECT url, secret FROM webhooks WHERE user_id=$1 AND enabled', [uid])).rows;
     if (!hooks.length) return;
+    const send_ = (await erGjest(uid)) ? offentligFetch : fetch;
     const b = before?.pages || {}, a = after?.pages || {};
     const changed = Object.keys(a).filter(id => !b[id] || (a[id].t || 0) !== (b[id].t || 0)).map(id => ({ id, title: a[id].title, event: b[id] ? 'page.updated' : 'page.created' }));
     const deleted = Object.keys(b).filter(id => !a[id]).map(id => ({ id, title: b[id].title, event: 'page.deleted' }));
     const events = [...changed, ...deleted]; if (!events.length) return;
     const body = JSON.stringify({ events, at: new Date().toISOString() });
-    for (const h of hooks) fetch(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Marg-Signature': crypto.createHmac('sha256', h.secret).update(body).digest('hex') }, body, signal: AbortSignal.timeout(8000) }).catch(() => {});
+    for (const h of hooks) send_(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Marg-Signature': crypto.createHmac('sha256', h.secret).update(body).digest('hex') }, body, signal: AbortSignal.timeout(8000) }).catch(() => {});
   }
 
   // API-nøkler (for MCP og skript)
@@ -197,6 +231,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
       else if (id) await db.query('UPDATE webhooks SET enabled=$1 WHERE id=$2 AND user_id=$3', [!!enabled, id, uid]);
       else {
         if (!/^https?:\/\//.test(url || '')) return send(res, 400, { error: 'Ugyldig adresse' });
+        if (await erGjest(uid)) { let lokal = true; try { lokal = await isLocalHost(new URL(url).hostname, lookup); } catch {} if (lokal) return send(res, 400, { error: 'Gjester kan ikke sende webhooks til lokalnettet' }); }
         const secret = crypto.randomBytes(16).toString('hex');
         await db.query('INSERT INTO webhooks(user_id, url, secret) VALUES ($1,$2,$3)', [uid, url, secret]);
         return send(res, 200, { secret });
@@ -233,9 +268,7 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
       const urls = (settings.ical_urls || '').split(/\s+/).filter(Boolean), events = [], errors = [];
       for (const u of urls) {
         try {
-          const r = await fetch(u.replace(/^webcal:/, 'https:'), { signal: AbortSignal.timeout(10000) });
-          if (!r.ok) throw new Error(String(r.status));
-          events.push(...parseIcs(await r.text()));
+          events.push(...parseIcs(await hentIcal(u)));
         }
         catch { errors.push(u); }
       }
@@ -271,5 +304,5 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     }]
   ];
 
-  return { routes, param, tokenAuth, fireWebhooks, saveWs, workspace, FILES };
+  return { routes, param, tokenAuth, fireWebhooks, saveWs, workspace, FILES, hentIcal, godkjennIcalVerter, offentligFetch };
 }

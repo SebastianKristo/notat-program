@@ -186,6 +186,8 @@ const routes = {
     if (!(await isAdmin(uid))) return send(res, 403, { error: 'Bare administrator kan endre serverinnstillinger' });
     const body = await readJson(req), changed = [];
     for (const k of Object.keys(settings)) if (typeof body[k] === 'string' && k !== 'bk_key') { await saveSetting(k, body[k].trim()); changed.push(k); }
+    // Kalenderabonnementer på lokalnettet er valgt av administratoren: verten godkjennes (se features.js, hentIcal).
+    if (changed.includes('ical_urls')) await features.godkjennIcalVerter(settings.ical_urls).catch(() => {});
     audit(uid, 'settings', changed.join(', '));
     send(res, 200, publicSettings());
   },
