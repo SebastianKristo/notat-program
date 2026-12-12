@@ -1438,7 +1438,7 @@ export default function App() {
     </>}
     {menu && PageMenu()}
     {screen !== 'search' && !edit.typing && <>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150, background: 'linear-gradient(transparent,var(--bg))', pointerEvents: 'none' }} />
+      <div data-glass-bunn style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 150, background: 'linear-gradient(transparent,var(--bg))', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', left: 28, right: 28, bottom: 'max(12px, calc(env(safe-area-inset-bottom) - 6px))', display: 'flex', gap: 11 }}>
         <div data-glass="sok" onClick={tilSok} style={{ width: 48, height: 48, flex: 'none', borderRadius: '50%', ...glass, display: 'grid', placeItems: 'center', cursor: 'pointer' }}><Icon.search /></div>
         <div data-glass="spor" onClick={sporAi} style={{ flex: 1, height: 48, borderRadius: 24, ...glass, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', cursor: 'pointer', minWidth: 0 }}><span data-glass-bilde style={{ display: 'flex' }}><Logo size={32} round /></span><span style={{ fontSize: 17, color: 'var(--muted)' }}>Spør AI</span></div>

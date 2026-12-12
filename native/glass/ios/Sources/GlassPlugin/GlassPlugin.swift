@@ -157,11 +157,13 @@ final class GlassLag: UIView {
         }
         for k in knapper {
             let gruppe = grupper[k.gruppe] ?? lagGruppe(k.gruppe)
+            let ny = visninger[k.id] == nil
             let v = visninger[k.id] ?? GlassVisning()
             if v.superview !== gruppe.contentView { gruppe.contentView.addSubview(v) }
             visninger[k.id] = v
             v.trykk = { [weak self] id in self?.trykk?(id) }
-            v.vis(k)
+            // En knapp som kommer til (side åpnet, tastatur borte, meny lukket) tones inn, så den ikke dukker opp brått
+            v.vis(k, tonInn: ny)
         }
         for (navn, g) in grupper where g.contentView.subviews.isEmpty {
             g.removeFromSuperview()
@@ -208,7 +210,7 @@ final class GlassVisning: UIVisualEffectView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) brukes ikke") }
 
-    func vis(_ k: GlassKnapp) {
+    func vis(_ k: GlassKnapp, tonInn: Bool = false) {
         frame = k.ramme
         prikk.isHidden = !k.prikk
         prikk.frame = CGRect(x: k.ramme.width - 21, y: 8, width: 8, height: 8)
@@ -223,9 +225,21 @@ final class GlassVisning: UIVisualEffectView {
                 trekk.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.06)
             }
         }
-        effect = glass
         rad.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for d in k.deler { rad.addArrangedSubview(knapp(d)) }
+        if tonInn {
+            // Glasset materialiserer seg når effekten settes i en animasjon (iOS 26); innholdet tones inn samtidig
+            effect = nil
+            rad.alpha = 0
+            prikk.alpha = 0
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                self.effect = glass
+                self.rad.alpha = 1
+                self.prikk.alpha = 1
+            }
+        } else {
+            effect = glass
+        }
     }
 
     private func knapp(_ d: GlassDel) -> UIButton {
