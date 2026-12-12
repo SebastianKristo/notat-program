@@ -195,3 +195,31 @@ test('tilkoblingen: offentlige adresser gis videre, IPv4 i IPv6 avvises', async 
   assert.deepEqual(await new Promise(r => opp('lab.eksempel.no', { all: true }, (e, l) => r(l))), [{ address: '93.184.216.34', family: 4 }]);
 });
 
+
+test('tilkoblingen: komprimerte JSON-svar (gzip, br, chunked) leses riktig, og nøkkelen sendes med', async () => {
+  const zlib = await import('node:zlib');
+  const svar = JSON.stringify({ from: '2026-12-01', to: '2026-12-31', events: [{ id: 'k1', title: 'Tannlege', date: '2026-12-10', startTime: '10:00' }] });
+  let auth = null;
+  const srv = http.createServer((req, res) => {
+    auth = req.headers.authorization;
+    const enc = new URL(req.url, 'http://x').searchParams.get('enc');
+    const kropp = enc === 'gzip' ? zlib.gzipSync(svar) : enc === 'br' ? zlib.brotliCompressSync(svar) : Buffer.from(svar);
+    const h = { 'Content-Type': 'application/json' };
+    if (enc === 'gzip' || enc === 'br') h['Content-Encoding'] = enc;
+    if (enc !== 'chunked') h['Content-Length'] = kropp.length;
+    res.writeHead(200, h); res.end(kropp);
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  try {
+    // Testserveren står på 127.0.0.1; her er ingen adresse forbudt, så selve lesingen av svaret testes.
+    const f = lagTryggFetch({ forbudt: () => false, slåOpp: async () => ['127.0.0.1'] });
+    for (const enc of ['', 'gzip', 'br', 'chunked']) {
+      const r = await f(`http://lab.eksempel.no:${port}/api/kalender/notat/hendelser?enc=${enc}`, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json', Authorization: 'Bearer ' + TOKEN } });
+      assert.equal(r.status, 200, enc);
+      assert.equal(r.headers.get('content-encoding'), null, enc);
+      assert.deepEqual(JSON.parse(await r.text()).events.map(e => e.title), ['Tannlege'], enc);
+      assert.equal(auth, 'Bearer ' + TOKEN, enc);
+    }
+  } finally { srv.close(); }
+});

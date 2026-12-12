@@ -173,6 +173,7 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState(null);
   const [filling, setFilling] = useState(false);
   const [calEvents, setCalEvents] = useState([]);
+  const [icsCal, setIcsCal] = useState({ kilder: 0, feil: 0, error: null });   // abonnementene: antall, antall som feilet
   // Skjold Kalender (Skjoldlab): hendelsene og skjemaet for å lage/endre en hendelse der (server/kalender.js)
   const [skjoldCal, setSkjoldCal] = useState({ connected: false, events: [] });
   const [kalForm, setKalForm] = useState(null);
@@ -513,10 +514,15 @@ export default function App() {
     setFilling(false);
   };
   // Kalenderabonnement (ICS) fra serveren
-  useEffect(() => { if (sync.auth.token) api('/api/calendar').then(r => setCalEvents(r.events || [])).catch(() => {}); }, [sync.auth.token, data.server]);
-  const loadSkjoldCal = () => api('/api/kalender/skjold').then(r => setSkjoldCal({ connected: !!r.connected, events: r.events || [], error: r.error || null })).catch(() => {});
-  const loadGoogleCal = () => api('/api/google/hendelser').then(r => setGoogleCal({ connected: !!r.connected, events: r.events || [], error: r.error || null })).catch(() => {});
-  useEffect(() => { if (sync.auth.token) { loadSkjoldCal(); loadGoogleCal(); } }, [sync.auth.token, data.server, screen === 'cal' || screen === 'db']);
+  // Feiler et kall, vises feilen i kalenderen (før ble den bare tom). Forrige hendelser beholdes til neste svar.
+  const kalFeil = e => !e || e instanceof TypeError || !e.message ? 'Fikk ikke kontakt med serveren' : e.message;
+  const loadIcs = () => api('/api/calendar').then(r => { setCalEvents(r.events || []); setIcsCal({ kilder: r.kilder ?? (r.events?.length ? 1 : 0), feil: (r.errors || []).length, error: null }); })
+    .catch(e => setIcsCal(c => ({ ...c, error: kalFeil(e) })));
+  const loadSkjoldCal = () => api('/api/kalender/skjold').then(r => setSkjoldCal({ connected: !!r.connected, events: r.events || [], error: r.error || null }))
+    .catch(e => setSkjoldCal(c => ({ ...c, error: kalFeil(e) })));
+  const loadGoogleCal = () => api('/api/google/hendelser').then(r => setGoogleCal({ connected: !!r.connected, events: r.events || [], error: r.error || null }))
+    .catch(e => setGoogleCal(c => ({ ...c, error: c.connected ? kalFeil(e) : null })));
+  useEffect(() => { if (sync.auth.token) { loadIcs(); loadSkjoldCal(); loadGoogleCal(); } }, [sync.auth.token, data.server, screen === 'cal' || screen === 'db']);
   // Skjemaet lager og endrer hendelser i Skjold Kalender eller i Google Kalender (kalForm.kilde).
   const KILDE = { skjold: ['Skjold Kalender', '/api/kalender/skjold', () => loadSkjoldCal()], google: ['Google Kalender', '/api/google/hendelser', () => loadGoogleCal()] };
   const saveKalForm = async () => {
@@ -1040,6 +1046,10 @@ export default function App() {
           {kalForm.id && <button onClick={() => deleteKal(kalForm.id, kalForm.kilde || 'skjold')} style={{ ...smallBtn, marginLeft: 'auto', background: 'var(--red-bg)', color: 'var(--red-fg)' }}>Slett</button>}</div></div>}
       {skjoldCal.error && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Skjold Kalender: {skjoldCal.error}</div>}
       {googleCal.error && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Google Kalender: {googleCal.error} (Innstillinger → E-post og kalender)</div>}
+      {icsCal.error ? <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>Kalenderabonnement: {icsCal.error}</div>
+        : icsCal.feil > 0 && <div style={{ fontSize: 13, color: 'var(--red-fg)', marginTop: 14 }}>{icsCal.feil === 1 ? 'Ett kalenderabonnement' : `${icsCal.feil} kalenderabonnementer`} kunne ikke hentes. Sjekk adressen under Innstillinger → E-post og kalender.</div>}
+      {sync.auth.token && !skjoldCal.connected && !skjoldCal.error && !googleCal.connected && !googleCal.error && !icsCal.kilder && !icsCal.error &&
+        <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 20 }}>Ingen kalender er koblet til. Koble til Skjold Kalender, Google Kalender eller et abonnement under Innstillinger → E-post og kalender.</div>}
       {!sync.auth.token && <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 20 }}>Logg inn og legg til en ICS-adresse under Innstillinger → E-post og kalender for å se din egen kalender her.</div>}
     </div>; };
 
