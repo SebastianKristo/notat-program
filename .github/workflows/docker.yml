@@ -91,6 +91,35 @@ jobs:
             || { echo "::error::startet ikke igjen ($kode)"; feil=1; }
           docker logs notat 2>&1 | tail -n 60
           docker rm -f notat >/dev/null
+
+          # Overgangen: en datamappe laget av den gamle databasecontaineren (pgvector/pgvector:pg16) monteres rett inn.
+          echo "::group::Gammel datamappe fra pgvector/pgvector:pg16"
+          mkdir -p gammel/db gammel/filer
+          docker run -d --name gammel-db -e POSTGRES_USER=marg -e POSTGRES_PASSWORD=gammelt-passord -e POSTGRES_DB=marg \
+            -v "$PWD/gammel/db:/var/lib/postgresql/data" pgvector/pgvector:pg16 >/dev/null
+          for _ in $(seq 1 60); do docker exec gammel-db pg_isready -h 127.0.0.1 -U marg >/dev/null 2>&1 && break; sleep 2; done
+          sleep 3
+          docker exec gammel-db psql -U marg -d marg -qc "CREATE EXTENSION IF NOT EXISTS vector; CREATE TABLE royk(tekst text); INSERT INTO royk VALUES ('fra den gamle databasen')"
+          docker stop gammel-db >/dev/null && docker rm gammel-db >/dev/null
+          docker run -d --name notat -p 8082:80 --security-opt no-new-privileges:true --cap-drop ALL \
+            --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETGID --cap-add SETUID --cap-add KILL --cap-add NET_BIND_SERVICE \
+            -e MARG_SECRET=royktest-hemmelighet -e POSTGRES_PASSWORD=gammelt-passord \
+            -v "$PWD/gammel/db:/var/lib/postgresql/data" -v "$PWD/gammel/filer:/data/files" skjold-notat:test >/dev/null
+          kode=000
+          for _ in $(seq 1 90); do
+            kode=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/api/health || true)
+            [ "$kode" = 200 ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' notat)" = true ] || break
+            sleep 2
+          done
+          [ "$kode" = 200 ] && echo "API-et svarer på den gamle databasen" || { echo "::error::gammel database: /api/health svarte $kode"; feil=1; }
+          [ "$(docker exec notat psql -U marg -d marg -Atc 'SELECT tekst FROM royk')" = "fra den gamle databasen" ] \
+            && echo "Dataene fra den gamle databasen er der" || { echo "::error::dataene fra den gamle databasen mangler"; feil=1; }
+          # Reserven på hytta tar kopier med «docker exec <container> pg_dump -Fc».
+          [ "$(docker exec notat pg_dump -U marg -d marg -Fc | head -c 5)" = PGDMP ] && echo "pg_dump -Fc virker" || { echo "::error::pg_dump -Fc"; feil=1; }
+          docker logs notat 2>&1 | grep "\[notat\]"
+          docker rm -f notat >/dev/null
+          echo "::endgroup::"
           exit $feil
 
   image:
