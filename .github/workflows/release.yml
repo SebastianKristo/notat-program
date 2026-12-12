@@ -2,10 +2,9 @@ name: Build & Release
 
 # Appene bygges på hver push, så hver gren blir sjekket (Android, iOS og Mac).
 # En GitHub-release lages bare fra standardgrenen og fra tagger (v*), ikke fra hver arbeidsgren.
+# Skjold Notat er flyttet til skjold-repoet (notat/). Der bygges Mac (notat-mac.yml), Android og TestFlight.
+# Her kjører bygget bare når du starter det selv (Actions → Build & Release → Run workflow).
 on:
-  push:
-    branches: ['**']
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
