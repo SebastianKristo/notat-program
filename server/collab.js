@@ -39,8 +39,10 @@ export function createCollab({ db, send, readJson, audit, isAdmin, ssoRole = asy
     const q = new URL(req.url, 'http://x').searchParams;
     const state = ekstra?.state || q.get('state');
     if (!/^[\w-]{16,}$/.test(state || '')) return html(res, 400, 'Ugyldig forespørsel.');
-    // prompt=none: stille innlogging (Skjold Cloud svarer login_required når ingen er logget inn der).
-    const prompt = ekstra?.prompt || (['none', 'login'].includes(q.get('prompt')) ? q.get('prompt') : '');
+    // prompt=none: stille innlogging (Skjold Cloud svarer login_required når ingen er logget inn der). Bare for
+    // initiate-flyten under, der serveren selv lager tilstanden. Fra adressen godtas bare «login»: ellers kunne en lenke
+    // med en tilstand noen andre kjenner, logget inn den som åpner den uten at de så noe (tokenet hentes med /api/sso/poll).
+    const prompt = ekstra?.prompt || (q.get('prompt') === 'login' ? 'login' : '');
     // «Koble til Skjold-konto»: tilstanden er laget av serveren for en innlogget bruker (POST /api/auth/skjold/link).
     const link = pending.get(state)?.linkUid && pending.get(state).provider === name ? pending.get(state).linkUid : null;
     // «Logg inn med Skjold» for en publisert side (publisering.js): tilstanden er laget av serveren.
