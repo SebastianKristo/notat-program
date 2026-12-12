@@ -14,6 +14,10 @@ iOS (iPhone og iPad):
 - Norsk som utviklingsspråk, så systemets menyer og dialoger (kopier/lim inn, utskrift, deling) er på norsk.
 - skjoldnotat:// som over.
 - iPad: alle retninger og delt skjerm (UIRequiresFullScreen = false).
+- iPhone: stående og liggende (ikke låst). Brettbare iPhone (iPhone Duo) bytter mellom smal og bred visning når den
+  brettes ut; web-appen velger smal eller bred layout etter bredden (useWide i src/App.jsx), ikke etter enheten.
+- Mac («Designed for iPad», Mac med Apple-chip): samme app. Vinduet kan endre størrelse, men ikke bli mindre enn
+  det smale oppsettet trenger (sizeRestrictions i SceneDelegate).
 - http til egen server (NSAllowsArbitraryLoads), som før.
 - Laveste iOS-versjon 15.0 i appen og alle tilleggene (Xcode 26 støtter ikke 14).
 - Scener (UIScene): iOS 27 stopper apper uten scener ved oppstart. Capacitor-malen har ingen, så vi legger til en
@@ -84,6 +88,10 @@ def ios():
     # Kort navn under ikonet (som appName i capacitor.config.json). Appen heter fortsatt Skjold Notat i App Store og inne i appen.
     d['CFBundleDisplayName'] = 'Notater'
     d['UIRequiresFullScreen'] = False
+    # Ingen låst retning (Apple: brettbare iPhone og iPad skal kunne rotere og endre størrelse)
+    alle = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight']
+    d['UISupportedInterfaceOrientations'] = alle
+    d['UISupportedInterfaceOrientations~ipad'] = alle + ['UIInterfaceOrientationPortraitUpsideDown']
     d['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoads': True}
     types = [t for t in d.get('CFBundleURLTypes', []) if SCHEME not in t.get('CFBundleURLSchemes', [])]
     types.append({'CFBundleURLName': 'no.kristo.marg', 'CFBundleURLSchemes': [SCHEME]})
@@ -120,6 +128,10 @@ class SkjoldSceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Appens bakgrunn bak tastaturet og under appvisningen (ellers svart i hjørnene ved tastaturet)
         SkjoldBakgrunn.mal(window)
         DispatchQueue.main.async { [weak self] in SkjoldBakgrunn.mal(self?.window) }
+        // Mac («Designed for iPad»): vinduet kan dras større og mindre, men ikke smalere enn telefonoppsettet
+        if ProcessInfo.processInfo.isiOSAppOnMac, let vindusscene = scene as? UIWindowScene {
+            vindusscene.sizeRestrictions?.minimumSize = CGSize(width: 390, height: 560)
+        }
         if let url = connectionOptions.urlContexts.first?.url { åpne(url) }
         if let aktivitet = connectionOptions.userActivities.first { fortsett(aktivitet) }
     }
