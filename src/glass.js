@@ -23,7 +23,13 @@ const harGlass = () => stotte ??= isCapacitor() && platform() === 'ios'
   ? SkjoldGlass.tilgjengelig().then(r => !!r?.aktiv, () => false)
   : Promise.resolve(false);
 
-const AKTIV = 'data-glass-aktiv';
+const AKTIV = 'data-glass-aktiv', TASTATUR = 'data-glass-tastatur';
+
+// Tastaturet: mens det er oppe eller er på vei ned, vises ikke glass i nedre halvdel av skjermen. Appvisningen endrer
+// høyde først når tastaturet er nesten borte (Keyboard resize: native), så knappene nederst ville ellers blitt målt
+// over tastaturet og vist der et øyeblikk, før de hoppet ned. De kommer tilbake (med en kort inntoning i
+// GlassPlugin.swift) når tastaturet er helt borte og rammene er målt på nytt.
+let tastatur = false;
 
 export function useGlass(ramme, spec) {
   const [aktiv, setAktiv] = useState(false);
@@ -52,6 +58,7 @@ export function useGlass(ramme, spec) {
       if (ramme.current && !ramme.current.hasAttribute(AKTIV)) ramme.current.setAttribute(AKTIV, '');
     };
     const neste = () => { if (!raf && !stoppet) raf = requestAnimationFrame(() => { synk(); }); };
+    const straks = () => { if (stoppet) return; cancelAnimationFrame(raf); synk(); };
     setPlanlegg(() => neste);
 
     const trykk = SkjoldGlass.addListener('trykk', ({ id }) => {
@@ -60,6 +67,37 @@ export function useGlass(ramme, spec) {
         if (d) { d.f?.(); return; }
       }
     });
+    // Tastaturet (iOS): skjul glasset nederst med en gang det åpnes eller begynner å lukkes, mål på nytt når det er borte
+    let tastTimer = 0, tastNr = 0;
+    // data-glass-tastatur på rammen skjuler også tonen bak bunnknappene (styles.css) til rammene har satt seg
+    const settTastatur = på => {
+      tastatur = på;
+      if (på) ramme.current?.setAttribute(TASTATUR, ''); else ramme.current?.removeAttribute(TASTATUR);
+    };
+    const etterTastatur = () => {
+      clearTimeout(tastTimer);
+      const nr = tastNr;
+      const ferdig = () => { if (nr === tastNr) { settTastatur(false); neste(); } };   // ikke hvis tastaturet er på vei opp igjen
+      // To bilder senere har appvisningen fått full høyde igjen; ett mål til litt senere for sikkerhets skyld
+      requestAnimationFrame(() => requestAnimationFrame(ferdig));
+      tastTimer = setTimeout(ferdig, 250);
+    };
+    const tastLyttere = import('@capacitor/keyboard').then(({ Keyboard }) => Promise.all([
+      Keyboard.addListener('keyboardWillShow', () => { tastNr++; clearTimeout(tastTimer); settTastatur(true); straks(); }),
+      Keyboard.addListener('keyboardWillHide', () => {
+        tastNr++; clearTimeout(tastTimer); settTastatur(true); straks();
+        // Kommer ikke «borte»-hendelsen (for eksempel tastatur som flyter på iPad), slipp likevel etter en stund
+        tastTimer = setTimeout(etterTastatur, 900);
+      }),
+      Keyboard.addListener('keyboardDidHide', etterTastatur),
+    ])).catch(() => []);
+    // Reserve: tekstfeltet mister fokus mens tastaturet er oppe, men tastaturet melder ikke fra (maskinvaretastatur)
+    const fokusUt = () => setTimeout(() => {
+      const a = document.activeElement;
+      const skriver = !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+      if (tastatur && !skriver) { clearTimeout(tastTimer); tastTimer = setTimeout(etterTastatur, 1200); }
+    }, 0);
+    document.addEventListener('focusout', fokusUt);
     const vv = window.visualViewport;
     window.addEventListener('resize', neste);
     vv?.addEventListener('resize', neste); vv?.addEventListener('scroll', neste);
@@ -78,6 +116,8 @@ export function useGlass(ramme, spec) {
     return () => {
       stoppet = true; cancelAnimationFrame(raf); setPlanlegg(null);
       trykk.then(h => h.remove()).catch(() => {});
+      clearTimeout(tastTimer); settTastatur(false); document.removeEventListener('focusout', fokusUt);
+      tastLyttere.then(l => l.forEach(h => h.remove())).catch(() => {});
       window.removeEventListener('resize', neste);
       vv?.removeEventListener('resize', neste); vv?.removeEventListener('scroll', neste);
       document.removeEventListener('animationend', neste, true);
@@ -108,6 +148,8 @@ async function mal(root, spec) {
     if (!sp?.deler?.length) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) continue;
+    // Tastaturet er oppe eller på vei ned: ikke noe glass nederst før rammene har satt seg (se tastatur over)
+    if (tastatur && r.top + r.height / 2 > rr.top + rr.height / 2) continue;
     // Ligger noe synlig over knappen (meny, vindu, ark)? Da skjules glasset, ellers ville det ligge over menyen.
     if (dekket(el, r)) continue;
     const deler = [];
