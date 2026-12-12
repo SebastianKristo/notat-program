@@ -134,6 +134,19 @@ final class GlassLag: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) brukes ikke") }
 
+    /// Bredden da web-appen sist sendte knappene.
+    private var målbredde: CGFloat = 0
+
+    /// Vinduet ble bredere eller smalere (rotasjon, iPhone Duo brettet ut eller sammen, delt skjerm på iPad,
+    /// Mac-vinduet dratt). Da står knappene på gamle plasser til web-appen måler på nytt (resize i src/glass.js).
+    /// Skjul dem så lenge, i stedet for å la dem henge over feil sted. Høyden alene (tastaturet) endrer ingenting.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if målbredde > 0 && abs(bounds.width - målbredde) > 0.5 {
+            for v in visninger.values { v.alpha = 0 }
+        }
+    }
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let treff = super.hitTest(point, with: event)
         var v = treff
@@ -164,7 +177,11 @@ final class GlassLag: UIView {
             v.trykk = { [weak self] id in self?.trykk?(id) }
             // En knapp som kommer til (side åpnet, tastatur borte, meny lukket) tones inn, så den ikke dukker opp brått
             v.vis(k, tonInn: ny)
+            if v.alpha < 1 {
+                UIView.animate(withDuration: 0.15, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { v.alpha = 1 }
+            }
         }
+        målbredde = bounds.width
         for (navn, g) in grupper where g.contentView.subviews.isEmpty {
             g.removeFromSuperview()
             grupper[navn] = nil
