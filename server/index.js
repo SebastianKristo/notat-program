@@ -45,6 +45,11 @@ async function saveSetting(k, v) {
 }
 // Nøkler og passord sendes aldri til klienten, bare om de er satt.
 const publicSettings = () => Object.fromEntries(Object.entries(settings).map(([k, v]) => SECRET.has(k) ? [k + '_set', !!v] : [k, v]));
+// Andre enn administratoren får ikke oppsettet av serveren: adresser på lokalnettet, backup-målet og
+// kalenderabonnementene (private iCal-adresser har ofte en hemmelig nøkkel i seg).
+const BARE_ADMIN = new Set(['ollama_url', 'openai_url', 'smb_host', 'smb_path', 'smb_user', 'smb_domain', 'smb_version', 'bk_schedule', 'bk_keep', 'bk_encrypt',
+  'whisper_url', 'ical_urls', 'kalender_hosts', 'oidc_issuer', 'oidc_client_id']);
+const settingsFor = admin => { const s = publicSettings(); if (!admin) for (const k of BARE_ADMIN) { delete s[k]; delete s[k + '_set']; } return s; };
 const ollama = () => settings.ollama_url.replace(/\/$/, '');
 const HISTORY_EVERY_MS = 5 * 60 * 1000;
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -179,7 +184,8 @@ const routes = {
 
   'GET /api/settings': async (req, res, uid) => {
     let ollamaOk = false; try { ollamaOk = !!ollama() && (await fetch(ollama() + '/api/tags', { signal: AbortSignal.timeout(3000) })).ok; } catch {}
-    send(res, 200, { ...publicSettings(), ollama_ok: ollamaOk, claude_used: Math.round(await ai.usage()), admin: await isAdmin(uid), public_base: publicBase(req) });
+    const admin = await isAdmin(uid);
+    send(res, 200, { ...settingsFor(admin), ollama_ok: ollamaOk, claude_used: Math.round(await ai.usage()), admin, public_base: publicBase(req) });
   },
 
   'PUT /api/settings': async (req, res, uid) => {

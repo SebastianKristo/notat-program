@@ -159,10 +159,23 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     },
 
     // ----- Personer -----
+    // Gjester ser bare seg selv og dem de deler sider med (ikke e-posten til alle på serveren).
+    // Tofaktor og «sist aktiv» ser bare administratoren (og hver person for seg selv).
     'GET /api/users': async (req, res, uid) => {
       const r = await db.query('SELECT id, email, name, picture, skjold_sub IS NOT NULL skjold, role, totp_enabled, created_at, (SELECT max(last_seen) FROM sessions s WHERE s.user_id=u.id) last_seen FROM users u ORDER BY id');
-      const admin = await isAdmin(uid);
-      send(res, 200, r.rows.map(u => ({ ...u, me: u.id === uid, canEdit: admin })));
+      const admin = await isAdmin(uid), meg = r.rows.find(u => u.id === uid);
+      let rader = r.rows;
+      if (!admin && meg?.role === 'guest') {
+        const kjent = new Set((await db.query(
+          `SELECT s.owner_id a, s.member_id b FROM shares s WHERE s.owner_id=$1 OR s.member_id=$1
+           UNION SELECT o.member_id a, o.owner_id b FROM shares s JOIN shares o ON o.owner_id=s.owner_id AND o.page_id=s.page_id WHERE s.member_id=$1`, [uid])).rows.flatMap(x => [x.a, x.b]));
+        rader = rader.filter(u => u.id === uid || kjent.has(u.id));
+      }
+      send(res, 200, rader.map(u => {
+        const ut = { ...u, me: u.id === uid, canEdit: admin };
+        if (!admin && u.id !== uid) { delete ut.totp_enabled; delete ut.last_seen; delete ut.created_at; if (meg?.role === 'guest') delete ut.role; }
+        return ut;
+      }));
     },
     'POST /api/users': async (req, res, uid) => {
       if (!(await adminOnly(uid, res))) return;
