@@ -111,6 +111,15 @@ test('uten kobling er Skjold-innlogging av', async () => {
   assert.equal(res.code, 400);
 });
 
+test('stille innlogging (prompt=none) kan ikke bestilles fra en lenke', async () => {
+  const { c } = setup();
+  const res = await call(c.routes['GET /api/auth/skjold/start'], '/api/auth/skjold/start?state=state-kkkkkkkkkkkkkkkk&prompt=none');
+  assert.equal(res.code, 302);
+  assert.equal(new URL(res.headers.Location).searchParams.get('prompt'), null);
+  const login = await call(c.routes['GET /api/auth/skjold/start'], '/api/auth/skjold/start?state=state-llllllllllllllll&prompt=login');
+  assert.equal(new URL(login.headers.Location).searchParams.get('prompt'), 'login');
+});
+
 // Rollene fra setup.js: eieren av Skjold-koblingen blir administrator.
 import { createSetup } from '../setup.js';
 const roles = owner => createSetup({ db: { query: async () => ({ rows: [{ n: 2 }] }) }, skjold: { status: () => ({ connected: true, account: { email: owner } }) } }).ssoRole;

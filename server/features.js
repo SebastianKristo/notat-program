@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pageForAi, fromAi } from './lenker.js';
 import { scopeAllows } from './kalender.js';
+import { lagGrense, SPERRET } from './grense.js';
 
 // Funksjoner utover synk og AI: filer, personer, sikkerhet, publisering, historikk,
 // webhooks, API-nøkler/MCP, transkribering og kalenderabonnement.
@@ -42,7 +43,7 @@ function parseIcs(text) {
 
 // Publiserte sider (/p/…) ligger i publisering.js, HTML-en i publish.js.
 
-export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verify, settings, saveSetting, cors, publicBase = () => '' }) {
+export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verify, settings, saveSetting, cors, publicBase = () => '', grense = lagGrense() }) {
   fs.mkdirSync(FILES, { recursive: true });
   const readBody = (req, max) => new Promise((ok, fail) => { const chunks = []; let n = 0;
     req.on('data', c => { n += c.length; if (n > max) { fail(Object.assign(new Error('Filen er for stor (maks 25 MB)'), { code: 413 })); req.destroy(); } else chunks.push(c); });
@@ -147,8 +148,10 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     },
     'POST /api/security/password': async (req, res, uid) => {
       const { current, next } = await readJson(req);
+      // En stjålet økt skal ikke kunne gjette seg til passordet her heller.
+      if (grense.sperret(['u:' + uid])) return send(res, 429, { error: SPERRET });
       const u = (await db.query('SELECT pw_hash FROM users WHERE id=$1', [uid])).rows[0];
-      if (!verify(String(current || ''), u.pw_hash)) return send(res, 400, { error: 'Feil nåværende passord' });
+      if (!verify(String(current || ''), u.pw_hash)) { grense.feil(['u:' + uid]); return send(res, 400, { error: 'Feil nåværende passord' }); }
       if (!next || next.length < 8) return send(res, 400, { error: 'Nytt passord må ha minst 8 tegn' });
       await db.query('UPDATE users SET pw_hash=$1 WHERE id=$2', [hash(next), uid]); audit(uid, 'password_changed', ''); send(res, 200, { ok: true });
     },
@@ -166,8 +169,9 @@ export function createFeatures({ db, send, readJson, audit, isAdmin, hash, verif
     },
     'POST /api/security/totp/disable': async (req, res, uid) => {
       const { code } = await readJson(req);
+      if (grense.sperret(['u:' + uid])) return send(res, 429, { error: SPERRET });
       const u = (await db.query('SELECT totp_secret, totp_enabled FROM users WHERE id=$1', [uid])).rows[0];
-      if (u.totp_enabled && !checkTotp(u.totp_secret, code)) return send(res, 400, { error: 'Feil kode' });
+      if (u.totp_enabled && !checkTotp(u.totp_secret, code)) { grense.feil(['u:' + uid]); return send(res, 400, { error: 'Feil kode' }); }
       await db.query('UPDATE users SET totp_enabled=false, totp_secret=NULL WHERE id=$1', [uid]); audit(uid, '2fa_disabled', ''); send(res, 200, { ok: true });
     },
     'POST /api/security/logout-others': async (req, res, uid) => {
